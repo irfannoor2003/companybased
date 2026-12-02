@@ -22,7 +22,7 @@
                     <form method="POST" action="{{ route('settings.fiscal_years.switch') }}" class="relative inline-flex items-center gap-1">
                         @csrf
                         <select name="fiscal_year_id" onchange="this.form.submit()"
-                            class="px-3 py-2 text-sm font-medium text-ink border border-line rounded-lg bg-surface hover:bg-surface-muted focus:outline-none focus:ring-1 focus:ring-primary pr-10 appearance-none cursor-pointer"
+                            class="inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold text-ink-soft hover:bg-surface-muted hover:text-ink focus:outline-none focus:ring-1 focus:ring-primary pr-10 appearance-none cursor-pointer transition duration-150 whitespace-nowrap"
                         >
                             @foreach ($years as $year)
                                 <option value="{{ $year->id }}" {{ $activeYear->id === $year->id ? 'selected' : '' }}>
