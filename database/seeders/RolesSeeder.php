@@ -110,9 +110,6 @@ class RolesSeeder extends Seeder
             // Packages / subscription
             'settings.subscription.view',
             'settings.subscription.manage',
-            // Fiscal years
-            'settings.fiscal_years.view',
-            'settings.fiscal_years.manage',
         ];
 
         // ── 2. Admin ───────────────────────────────────────────────────

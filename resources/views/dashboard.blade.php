@@ -13,6 +13,30 @@
                     own dashboard is fully customisable, so it only ever gets the
                     personal "Customize mine" action.
                 --}}
+                @php
+                    $activeYear = \App\Models\FiscalYear::current();
+                    $years = \App\Models\FiscalYear::query()->orderByDesc('start_date')->get();
+                @endphp
+
+                @if ($years->count() > 1 && auth()->user()->can('settings.fiscal_years.view'))
+                    <div class="ml-3 flex items-center gap-2">
+                        <span class="text-xs font-medium text-ink-soft whitespace-nowrap">Year:</span>
+                        <form method="POST" action="{{ route('settings.fiscal_years.switch') }}" class="flex items-center gap-1">
+                            @csrf
+                            <select name="fiscal_year_id" onchange="this.form.submit()" class="text-sm border border-line rounded-lg bg-surface text-ink px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary">
+                                @foreach ($years as $year)
+                                    <option value="{{ $year->id }}" {{ $activeYear && $activeYear->id === $year->id ? 'selected' : '' }}>
+                                        {{ $year->name }} @if($year->is_closed) (closed) @endif
+                                    </option>
+                                @endforeach
+                            </select>
+                            <x-button type="submit" variant="ghost" size="sm" class="text-xs">
+                                Switch
+                            </x-button>
+                        </form>
+                    </div>
+                @endif
+
                 @if ($isAdmin && ! auth()->user()->isSuperAdmin())
                     <x-button href="{{ route('settings.dashboards.index') }}" variant="secondary" icon="settings">Manage role dashboards</x-button>
                 @endif

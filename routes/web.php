@@ -1565,13 +1565,16 @@ Route::middleware('auth')->group(function () {
         Route::post('/add-business', [AddBusinessController::class, 'store'])
             ->middleware('permission:settings.company.manage')->name('add-business.store');
 
-        Route::middleware('permission:settings.company.manage')->group(function () {
-            Route::get('/fiscal-years', [FiscalYearController::class, 'index'])->name('fiscal_years.index');
-            Route::get('/fiscal-years/create', [FiscalYearController::class, 'create'])->name('fiscal_years.create');
-            Route::post('/fiscal-years', [FiscalYearController::class, 'store'])->name('fiscal_years.store');
-            Route::post('/fiscal-years/{fiscalYear}/switch', [FiscalYearController::class, 'switch'])->name('fiscal_years.switch');
-            Route::post('/fiscal-years/{fiscalYear}/close', [FiscalYearController::class, 'close'])->name('fiscal_years.close');
-        });
+        Route::get('/fiscal-years', [FiscalYearController::class, 'index'])
+            ->middleware('permission:settings.fiscal_years.view')->name('fiscal_years.index');
+        Route::get('/fiscal-years/create', [FiscalYearController::class, 'create'])
+            ->middleware('permission:settings.fiscal_years.manage')->name('fiscal_years.create');
+        Route::post('/fiscal-years', [FiscalYearController::class, 'store'])
+            ->middleware('permission:settings.fiscal_years.manage')->name('fiscal_years.store');
+        Route::post('/fiscal-years/switch', [FiscalYearController::class, 'switch'])
+            ->middleware('permission:settings.fiscal_years.manage')->name('fiscal_years.switch');
+        Route::post('/fiscal-years/{fiscalYear}/close', [FiscalYearController::class, 'close'])
+            ->middleware('permission:settings.fiscal_years.manage')->name('fiscal_years.close');
 
         Route::get('/subscription', [SubscriptionController::class, 'index'])
             ->middleware('permission:settings.subscription.view')->name('subscription');

@@ -83,8 +83,14 @@ class FiscalYearController extends Controller
      * Switch the active year context so balances, ledgers and statements are
      * scoped to that year's periods plus its opening balances.
      */
-    public function switch(Request $request, FiscalYear $year): RedirectResponse
+    public function switch(Request $request): RedirectResponse
     {
+        $request->validate([
+            'fiscal_year_id' => ['required', 'exists:fiscal_years,id'],
+        ]);
+
+        $year = FiscalYear::find($request->fiscal_year_id);
+
         $request->session()->put('active_fiscal_year_id', $year->id);
 
         FiscalYear::where('is_current', true)->update(['is_current' => false]);
