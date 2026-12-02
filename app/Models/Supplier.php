@@ -16,6 +16,7 @@ class Supplier extends Model
     protected $fillable = [
         'company_name', 'short_code', 'contact_name', 'email', 'phone', 'mobile',
         'address', 'city', 'country', 'tax_number', 'payment_terms',
+        'opening_balance', 'opening_balance_date',
         'currency', 'is_active', 'notes',
     ];
 
@@ -25,6 +26,8 @@ class Supplier extends Model
     {
         return [
             'is_active' => 'boolean',
+            'opening_balance' => 'decimal:2',
+            'opening_balance_date' => 'date',
         ];
     }
 
@@ -75,8 +78,25 @@ class Supplier extends Model
     }
 
     /**
-     * Outstanding payable = purchase invoice totals - payments - applied debit
-     * notes.
+     * The balance the supplier already owed before their first purchase document
+     * in this system was created.
+     *
+     * Stored signed rather than as an amount plus a direction flag: a single
+     * value cannot be persisted as a positive number with a contradicting
+     * "credit" flag, which is the failure mode that silently flips a sign.
+     *
+     * The opening figure belongs inside the balance, not alongside it — it is
+     * the payable the supplier carried before their first bill here, so leaving
+     * it out made every balance and every ledger wrong by that amount.
+     */
+    public function openingBalance(): float
+    {
+        return round((float) $this->opening_balance, 2);
+    }
+
+    /**
+     * Outstanding payable = opening balance + purchase invoice totals - payments -
+     * applied debit notes.
      *
      * `paid` invoices are counted on purpose. They used to be excluded, on the
      * reasoning that a settled bill is no longer owed — but the payments that
@@ -106,6 +126,6 @@ class Supplier extends Model
             ->selectRaw('COALESCE(SUM(applied_amount * COALESCE(exchange_rate, 1)), 0) AS total')
             ->value('total');
 
-        return round($billed - $paid - $credited, 2);
+        return round($this->openingBalance() + $billed - $paid - $credited, 2);
     }
 }

@@ -70,6 +70,28 @@
         </x-card>
 
         @if (auth()->user()->isSuperAdmin())
+            <x-card title="Package expiry notifications" description="Who receives the package-expiry notice, and what it tells them.">
+                @php
+                    $superAdminMail = \App\Models\User::role('Super Admin')->first();
+                    $adminMails = \App\Models\User::role('Admin')->get(['email']);
+                @endphp
+                <dl class="divide-y divide-line">
+                    <div class="flex items-center justify-between py-2.5">
+                        <dt class="text-sm text-ink-soft">Default recipient</dt>
+                        <dd class="text-sm font-medium text-ink">{{ config('subscription.reminder_email') }}</dd>
+                    </div>
+                    <div class="flex items-center justify-between py-2.5">
+                        <dt class="text-sm text-ink-soft">Super Admin</dt>
+                        <dd class="text-sm font-medium text-ink">{{ optional($superAdminMail)->email ?? config('subscription.reminder_email') }}</dd>
+                    </div>
+                    <div class="flex items-center justify-between py-2.5">
+                        <dt class="text-sm text-ink-soft">Company Admin</dt>
+                        <dd class="text-sm font-medium text-ink">{{ $adminMails->pluck('email')->filter()->implode(', ') ?: '—' }}</dd>
+                    </div>
+                </dl>
+                <p class="mt-3 text-xs text-ink-faint">The notice goes out about 10 days before the package expires and again within 3 days. It names the package and the domain it is served from.</p>
+            </x-card>
+
             <x-card title="Activate / renew package"
                 description="Add an activation period. Use the duration to extend from today, or set an explicit expiry date.">
                 <form method="POST" action="{{ route('settings.subscription.activate') }}" class="space-y-4">

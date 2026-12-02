@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Purchasing;
 use App\Http\Controllers\Controller;
 use App\Models\Supplier;
 use App\Support\ExportsCsv;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -55,6 +56,10 @@ class SupplierController extends Controller
             'country' => $data['country'] ?? null,
             'tax_number' => $data['tax_number'] ?? null,
             'payment_terms' => $data['payment_terms'] ?? null,
+            'opening_balance' => $this->signedOpeningBalance($data),
+            'opening_balance_date' => $this->signedOpeningBalance($data) == 0.0
+                ? null
+                : ($data['opening_balance_date'] ?? null),
             'currency' => $data['currency'] ?? null,
             'is_active' => $request->boolean('is_active', true),
             'notes' => $data['notes'] ?? null,
@@ -96,6 +101,10 @@ class SupplierController extends Controller
             'country' => $data['country'] ?? null,
             'tax_number' => $data['tax_number'] ?? null,
             'payment_terms' => $data['payment_terms'] ?? null,
+            'opening_balance' => $this->signedOpeningBalance($data),
+            'opening_balance_date' => $this->signedOpeningBalance($data) == 0.0
+                ? null
+                : ($data['opening_balance_date'] ?? null),
             'currency' => $data['currency'] ?? null,
             'is_active' => $request->boolean('is_active', true),
             'notes' => $data['notes'] ?? null,
@@ -136,7 +145,7 @@ class SupplierController extends Controller
         ]));
     }
 
-    public function suggestShortCode(Request $request): \Illuminate\Http\JsonResponse
+    public function suggestShortCode(Request $request): JsonResponse
     {
         $prefix = strtoupper(substr(preg_replace('/[^a-zA-Z]/', '', $request->input('name', '')), 0, 8)) ?: 'VEND';
 
@@ -167,9 +176,40 @@ class SupplierController extends Controller
             'country' => ['nullable', 'string', 'max:255'],
             'tax_number' => ['nullable', 'string', 'max:120'],
             'payment_terms' => ['nullable', 'string', 'max:120'],
+            'opening_balance' => ['nullable', 'numeric', 'min:0'],
+            'opening_balance_direction' => ['nullable', 'required_with:opening_balance', Rule::in(['debit', 'credit'])],
+            'opening_balance_date' => ['nullable', 'date'],
             'currency' => ['nullable', 'string', 'max:8'],
             'is_active' => ['boolean'],
             'notes' => ['nullable', 'string', 'max:5000'],
+        ], [
+            'opening_balance_direction.required_with' => 'Choose whether this opening balance is owed to the supplier (+) or is a credit held for them (-).',
         ]);
+    }
+
+    /**
+     * The opening balance as a signed figure.
+     *
+     * The form takes a magnitude plus a direction, because "the business already
+     * owes the supplier this much" and "the supplier already paid us / we hold a
+     * credit" are both entered as a magnitude and are distinguished only by
+     * intent. Collapsing the two into one signed value at the boundary means the
+     * direction can never be stored inconsistently with the amount.
+     */
+    private function signedOpeningBalance(array $data): float
+    {
+        $amount = round((float) ($data['opening_balance'] ?? 0), 2);
+
+        if ($amount == 0.0) {
+            return 0.0;
+        }
+
+        $direction = $data['opening_balance_direction'] ?? null;
+
+        if (! filled($direction)) {
+            return 0.0;
+        }
+
+        return $direction === 'credit' ? -$amount : $amount;
     }
 }

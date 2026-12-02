@@ -50,6 +50,17 @@
                     </span>
                     <span class="text-sm text-ink-faint">payable</span>
                 </div>
+                @if ($supplier->openingBalance() != 0.0)
+                    <p class="mt-2 text-xs text-ink-faint">
+                        Includes an opening balance of
+                        {{ money(abs($supplier->openingBalance()), $supplier->currency) }}
+                        {{ $supplier->openingBalance() > 0 ? 'owed to the supplier' : 'held in credit' }}
+                        @if ($supplier->opening_balance_date)
+                            as at {{ $supplier->opening_balance_date->format('d M Y') }}
+                        @endif
+                        — carried forward from before this supplier was set up here.
+                    </p>
+                @endif
                 @if (auth()->user()->can('suppliers.supplier_ledger.export'))
                     <div class="mt-4">
                         <x-button href="{{ route('suppliers.supplier_ledger.export', $supplier) }}" variant="secondary" size="sm" icon="export">Export ledger</x-button>

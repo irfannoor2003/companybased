@@ -17,7 +17,7 @@ class SubscriptionExpiringSoon extends CompanyMailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Your package is expiring soon — action required',
+            subject: 'Your '.($this->subscription->plan_name ?: 'current').' package is expiring soon — action required',
         );
     }
 
@@ -28,6 +28,7 @@ class SubscriptionExpiringSoon extends CompanyMailable implements ShouldQueue
             with: array_merge($this->brandData(), [
                 'subscription' => $this->subscription,
                 'daysRemaining' => $this->daysRemaining,
+                'appDomain' => rtrim((string) config('app.url'), '/'),
             ]),
         );
     }

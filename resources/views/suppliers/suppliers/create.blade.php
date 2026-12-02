@@ -35,6 +35,8 @@
                     <x-input name="country" label="Country" value="{{ old('country') }}" />
                 </div>
 
+                @include('suppliers.suppliers.partials.opening-balance', ['supplier' => null])
+
                 <x-textarea name="notes" label="Notes" rows="3">{{ old('notes') }}</x-textarea>
 
                 <div class="border-t border-line pt-4">

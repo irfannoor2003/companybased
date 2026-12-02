@@ -203,6 +203,7 @@ return [
                 ['label' => 'Backup & Restore', 'route' => 'settings.backups', 'icon' => 'database', 'permission' => 'settings.backup.view'],
                 ['label' => 'Audit Log', 'route' => 'settings.audit-log', 'icon' => 'audit', 'permission' => 'settings.audit.view'],
                 ['label' => 'Packages', 'route' => 'settings.subscription', 'icon' => 'package', 'permission' => 'settings.subscription.view'],
+                ['label' => 'Add Business', 'route' => 'settings.add-business', 'icon' => 'plus', 'permission' => 'settings.company.manage'],
             ],
         ],
     ],

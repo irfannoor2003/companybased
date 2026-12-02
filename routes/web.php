@@ -87,6 +87,7 @@ use App\Http\Controllers\Sales\StatementController;
 use App\Http\Controllers\Sales\TrackingController;
 use App\Http\Controllers\Sales\WithholdingTaxReceiptController;
 use App\Http\Controllers\SearchController;
+use App\Http\Controllers\Settings\AddBusinessController;
 use App\Http\Controllers\Settings\AuditLogController;
 use App\Http\Controllers\Settings\BackupController;
 use App\Http\Controllers\Settings\CompanyController;
@@ -1557,6 +1558,11 @@ Route::middleware('auth')->group(function () {
             ->middleware('permission:settings.mail.manage')->name('mail.update');
         Route::post('/mail/test', [MailSettingsController::class, 'test'])
             ->middleware('permission:settings.mail.manage')->name('mail.test');
+
+        Route::get('/add-business', [AddBusinessController::class, 'create'])
+            ->middleware('permission:settings.company.manage')->name('add-business');
+        Route::post('/add-business', [AddBusinessController::class, 'store'])
+            ->middleware('permission:settings.company.manage')->name('add-business.store');
 
         Route::get('/subscription', [SubscriptionController::class, 'index'])
             ->middleware('permission:settings.subscription.view')->name('subscription');

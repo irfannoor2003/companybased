@@ -64,6 +64,12 @@ class SupplierLedgerController extends Controller
      */
     private function baseBalance(Supplier $supplier): float
     {
+        // The opening balance is part of the payable, exactly as it is for a
+        // customer in the statement. Leaving it out made a supplier who had
+        // already owed before their first bill here read as owing nothing, which
+        // is the mismatch the opening-balance feature exists to close.
+        $opening = to_base_currency($supplier->openingBalance(), exchange_rate_for($supplier->currency));
+
         $billed = $supplier->purchaseInvoices
             ->sum(fn (PurchaseInvoice $invoice) => to_base_currency($invoice->total, $invoice->exchange_rate));
 
@@ -73,7 +79,7 @@ class SupplierLedgerController extends Controller
         $credited = $supplier->debitNotes
             ->sum(fn (DebitNote $note) => to_base_currency($note->applied_amount, $note->exchange_rate));
 
-        return round((float) $billed - (float) $paid - (float) $credited, 2);
+        return round($opening + (float) $billed - (float) $paid - (float) $credited, 2);
     }
 
     private function overdueTotal(Supplier $supplier): float
@@ -141,6 +147,25 @@ class SupplierLedgerController extends Controller
 
         $ledger = $ledger->sortBy('date')->values();
 
+        // The opening balance is the first line of the ledger, dated so the
+        // running balance starts where the previous system left off. Without it
+        // every subsequent running balance is off by the opening amount — the
+        // supplier side of the carry-forward had no column to record it in until
+        // now, so it silently started from zero. It is prepended after sorting,
+        // because it is by definition prior to every document on the account.
+        if ($supplier->openingBalance() != 0.0) {
+            $opening = $supplier->openingBalance();
+
+            $ledger->prepend([
+                'date' => $supplier->opening_balance_date?->copy()->startOfDay() ?? now()->startOfDay(),
+                'type' => 'Opening balance',
+                'reference' => 'Brought forward',
+                'debit' => $opening < 0 ? abs($opening) : null,
+                'credit' => $opening > 0 ? $opening : null,
+                'url' => null,
+            ]);
+        }
+
         $running = 0.0;
         $ledger = $ledger->map(function (array $row) use (&$running) {
             $running += (float) ($row['credit'] ?? 0) - (float) ($row['debit'] ?? 0);
@@ -162,10 +187,10 @@ class SupplierLedgerController extends Controller
         $ledger = $this->ledgerFor($supplier);
 
         $totals = [
-            'opening' => 0.0,
+            'opening' => round((float) $supplier->openingBalance(), 2),
             'debited' => round((float) $ledger->sum('debit'), 2),
             'credited' => round((float) $ledger->sum('credit'), 2),
-            'closing' => round((float) ($ledger->last()['balance'] ?? 0), 2),
+            'closing' => round((float) ($ledger->last()['balance'] ?? $supplier->openingBalance()), 2),
         ];
 
         $payload = StatementDocument::payload(
@@ -211,6 +236,21 @@ class SupplierLedgerController extends Controller
     {
         $rows = [];
 
+        // Same row set and the same ordering rules as the screen and the printed
+        // statement, so the CSV and the ledger can never disagree. The opening
+        // balance leads, by definition prior to every document on the account.
+        $opening = $supplier->openingBalance();
+
+        if ($opening != 0.0) {
+            $rows[] = [
+                ($supplier->opening_balance_date ?? now())->format('Y-m-d'),
+                'Opening balance',
+                'Brought forward',
+                $opening > 0 ? $opening : null,
+                $opening < 0 ? abs($opening) : null,
+            ];
+        }
+
         foreach ($supplier->purchaseInvoices()->orderBy('issue_date')->get() as $invoice) {
             $rows[] = [$invoice->issue_date->format('Y-m-d'), 'Invoice', $invoice->number, $invoice->total, null];
         }
@@ -223,7 +263,15 @@ class SupplierLedgerController extends Controller
             $rows[] = [$note->issue_date->format('Y-m-d'), 'Debit note', $note->number, null, $note->total];
         }
 
-        usort($rows, fn ($a, $b) => strcmp($a[0], $b[0]));
+        $isOpening = fn (array $row): bool => $row[1] === 'Opening balance';
+
+        usort($rows, function (array $a, array $b) use ($isOpening): int {
+            if ($isOpening($a) !== $isOpening($b)) {
+                return $isOpening($a) ? -1 : 1;
+            }
+
+            return strcmp($a[0], $b[0]);
+        });
 
         $running = 0.0;
         $ledger = [];

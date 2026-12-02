@@ -15,6 +15,7 @@
         ['label' => 'Audit Log', 'route' => 'settings.audit-log', 'icon' => 'audit', 'permission' => 'settings.audit.view'],
         ['label' => 'Mail Server', 'route' => 'settings.mail', 'icon' => 'mail', 'permission' => 'settings.mail.view'],
         ['label' => 'Packages', 'route' => 'settings.subscription', 'icon' => 'package', 'permission' => 'settings.subscription.view'],
+        ['label' => 'Add Business', 'route' => 'settings.add-business', 'icon' => 'plus', 'permission' => 'settings.company.manage'],
     ];
     $isSuperAdmin = auth()->user()->isSuperAdmin();
     $visibleTabs = array_values(array_filter($tabs, fn ($t) => auth()->user()->can($t['permission'])

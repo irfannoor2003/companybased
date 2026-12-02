@@ -13,7 +13,8 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// Daily check for packages about to expire (sends a reminder email ~7 days out).
+// Daily check for packages about to expire (sends a reminder email ~10 days
+// out and a final notice within 3 days of expiry).
 Schedule::command(SubscriptionReminder::class)->daily();
 
 // Backstop sweep for low stock. The ledger already alerts on the movement that
