@@ -19,21 +19,16 @@
                 @endphp
 
                 @if ($activeYear && $years->count() > 1 && auth()->user()->can('settings.fiscal_years.view'))
-                    <form method="POST" action="{{ route('settings.fiscal_years.switch') }}" class="relative inline-flex items-center gap-2">
+                    <form method="POST" action="{{ route('settings.fiscal_years.switch') }}" class="inline-flex items-center gap-2">
                         @csrf
-                        <button type="button"
-                            onclick="document.querySelector('.year-switch-select').click()"
-                            class="inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-semibold text-ink-soft hover:bg-surface-muted hover:text-ink focus:outline-none focus:ring-1 focus:ring-primary transition duration-150 whitespace-nowrap"
-                        >
-                            <span>{{ $activeYear->name }}</span>
-                            <x-icon name="chevron-down" class="size-4 text-ink-faint" />
-                            <select name="fiscal_year_id" class="year-switch-select absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" onchange="this.form.submit()">
+                        <div class="inline-block w-28">
+                            <x-select name="fiscal_year_id">
                                 @foreach ($years as $year)
                                     <option value="{{ $year->id }}" {{ $activeYear->id === $year->id ? 'selected' : '' }}>{{ $year->name }}</option>
                                 @endforeach
-                            </select>
-                        </button>
-                        <button type="submit" class="inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-semibold text-ink-soft hover:bg-surface-muted hover:text-ink focus:outline-none focus:ring-1 focus:ring-primary transition duration-150 whitespace-nowrap">Apply</button>
+                            </x-select>
+                        </div>
+                        <x-button type="submit" variant="secondary">Apply</x-button>
                     </form>
                 @endif
 
