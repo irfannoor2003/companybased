@@ -14,6 +14,7 @@ use App\Support\GeneralLedger;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -43,8 +44,11 @@ use Illuminate\Support\Facades\Log;
 class LedgerPosting
 {
     public const ACCOUNTS_RECEIVABLE = '1100';
+
     public const INVENTORY = '1200';
+
     public const CASH = '1000';
+
     public const BANK = '1010';
 
     public const ACCOUNTS_PAYABLE = '2000';
@@ -67,7 +71,9 @@ class LedgerPosting
      * unexplained withdrawal sitting on the books as a liability forever.
      */
     public const BANK_CHARGES = '6300';
+
     public const OUTPUT_TAX_PAYABLE = '2200';
+
     public const INPUT_TAX_RECEIVABLE = '1310';
 
     /**
@@ -108,6 +114,7 @@ class LedgerPosting
     public const SALES_RETURNS = '4300';
 
     public const COST_OF_GOODS_SOLD = '5000';
+
     public const INVENTORY_ADJUSTMENT = '6400';
 
     /**
@@ -258,7 +265,7 @@ class LedgerPosting
      *
      * @param  array<int, array{code: string, debit?: string|float, credit?: string|float, memo?: string|null}>  $lines
      */
-public function post(
+    public function post(
         Model $document,
         array $lines,
         string $description,
@@ -276,13 +283,13 @@ public function post(
             return null;
         }
 
-$resolved = $this->resolveAccounts($lines, $this->currencyContextFor($document));
+        $resolved = $this->resolveAccounts($lines, $this->currencyContextFor($document));
 
         if ($resolved === []) {
             return null;
         }
 
-$entry = DB::transaction(function () use ($document, $resolved, $description, $date, $stage) {
+        $entry = DB::transaction(function () use ($document, $resolved, $description, $date, $stage) {
             $entry = JournalEntry::create([
                 'number' => next_document_number('journal', 'JV'),
                 'entry_date' => $date ?: today()->toDateString(),
@@ -315,7 +322,7 @@ $entry = DB::transaction(function () use ($document, $resolved, $description, $d
      * carry a cost price on invoice lines, so any figure would be invented. It is
      * posted from a stock movement or a purchase receipt instead.
      */
-public function salesInvoiceIssued(SalesInvoice $invoice): ?JournalEntry
+    public function salesInvoiceIssued(SalesInvoice $invoice): ?JournalEntry
     {
         $gross = Money::of($invoice->total);
         $tax = Money::of($invoice->tax_amount);
@@ -386,7 +393,7 @@ public function salesInvoiceIssued(SalesInvoice $invoice): ?JournalEntry
         return $this->post($payment, [
             ['code' => $cashAccountCode, 'debit' => $amount],
             ['code' => self::ACCOUNTS_RECEIVABLE, 'credit' => $amount],
-        ], "Payment {$payment->number} received");
+        ], "Payment {$payment->number} received", $this->documentDate($payment));
     }
 
     /**
@@ -509,7 +516,6 @@ public function salesInvoiceIssued(SalesInvoice $invoice): ?JournalEntry
         return self::COST_OF_GOODS_SOLD;
     }
 
-
     /**
      * A purchase bill recognises the liability and the recoverable input tax.
      *
@@ -527,7 +533,7 @@ public function salesInvoiceIssued(SalesInvoice $invoice): ?JournalEntry
      * expense category on bill lines, so everything is recognised as cost of goods
      * sold. Add categories and map them here before relying on the P&L by expense.
      */
-public function purchaseBillIssued(PurchaseInvoice $bill): ?JournalEntry
+    public function purchaseBillIssued(PurchaseInvoice $bill): ?JournalEntry
     {
         $gross = Money::of($bill->total);
         $tax = Money::of($bill->tax_amount);
@@ -576,10 +582,29 @@ public function purchaseBillIssued(PurchaseInvoice $bill): ?JournalEntry
         return $this->post($payment, [
             ['code' => self::ACCOUNTS_PAYABLE, 'debit' => $amount],
             ['code' => $cashAccountCode, 'credit' => $amount],
-        ], "Payment {$payment->number} made");
+        ], "Payment {$payment->number} made", $this->documentDate($payment));
     }
 
-// ── Banking ──────────────────────────────────────────────────────────────
+    /**
+     * The document's own date as a string, for dating the journal it posts.
+     *
+     * Payments previously posted dated today regardless of `payment_date`, which
+     * pushed a past-month payment's ledger entry into today's period while its
+     * effect on balance landed in the payment's period — a ledger-vs-balance
+     * timing mismatch. Resolve to `payment_date` so both agree.
+     */
+    private function documentDate(Model $document): ?string
+    {
+        $value = $document->getAttribute('payment_date');
+
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return Carbon::parse($value)->toDateString();
+    }
+
+    // ── Banking ──────────────────────────────────────────────────────────────
 
     /**
      * A transfer between two bank accounts.
@@ -710,7 +735,7 @@ public function purchaseBillIssued(PurchaseInvoice $bill): ?JournalEntry
      * a bank_account_id column, which is exactly the sort of naming trap that makes
      * a lookup silently return null instead of failing.
      */
-private function ledgerCodeFor(mixed $bankAccount): ?string
+    private function ledgerCodeFor(mixed $bankAccount): ?string
     {
         if (! $bankAccount) {
             return null;
@@ -1178,14 +1203,14 @@ private function ledgerCodeFor(mixed $bankAccount): ?string
 
     // ── Internals ────────────────────────────────────────────────────────────
 
-/**
+    /**
      * The currency and rate a document's journal lines should carry.
      *
      * Read from the document's own columns rather than a live rate lookup, because
      * a document's rate is snapshotted when it is raised. Looking the rate up again
      * at posting time would retroactively restate the transaction at whatever rate
      * happened to be configured afterwards.
- *
+     *
      * A document with no currency of its own -- a payroll run, a manual bank entry
      * -- is posted in the base currency at rate 1, which is the honest answer: the
      * amount was denominated in the reporting currency to begin with.
@@ -1293,7 +1318,7 @@ private function ledgerCodeFor(mixed $bankAccount): ?string
         return $resolved;
     }
 
-/**
+    /**
      * The idempotency key: document class, id, and lifecycle stage.
      *
      * The stage suffix exists because one document can legitimately post more than
