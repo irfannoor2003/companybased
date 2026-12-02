@@ -103,10 +103,36 @@ class BankAccount extends Model
      */
     public function balance(): float
     {
+        $year = FiscalYear::current();
+
+        if ($year) {
+            return $this->balanceForYear($year);
+        }
+
         $in = (float) $this->transactions()->whereIn('type', ['deposit', 'transfer_in'])->sum('amount');
         $out = (float) $this->transactions()->whereIn('type', ['withdrawal', 'transfer_out'])->sum('amount');
 
         return round((float) $this->opening_balance + $in - $out, 2);
+    }
+
+    /**
+     * Balance within a single fiscal year: that year's opening balance plus
+     * all transactions dated inside it.
+     */
+    protected function balanceForYear(FiscalYear $year): float
+    {
+        $opening = YearOpeningBalance::for($year->id, 'bank_account', $this->id);
+
+        $in = (float) $this->transactions()
+            ->whereBetween('transaction_date', [$year->start_date, $year->end_date])
+            ->whereIn('type', ['deposit', 'transfer_in'])
+            ->sum('amount');
+        $out = (float) $this->transactions()
+            ->whereBetween('transaction_date', [$year->start_date, $year->end_date])
+            ->whereIn('type', ['withdrawal', 'transfer_out'])
+            ->sum('amount');
+
+        return round($opening + $in - $out, 2);
     }
 
     public function clearedBalance(): float

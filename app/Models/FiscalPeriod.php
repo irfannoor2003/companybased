@@ -3,10 +3,10 @@
 namespace App\Models;
 
 use App\Models\Concerns\Auditable;
+use App\Services\Accounting\FiscalPeriodClosed;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
@@ -33,7 +33,7 @@ class FiscalPeriod extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'name', 'start_date', 'end_date', 'status', 'date_lock',
+        'name', 'start_date', 'end_date', 'fiscal_year_id', 'status', 'date_lock',
         'closed_at', 'closed_by', 'lock_reason',
     ];
 
@@ -45,6 +45,11 @@ class FiscalPeriod extends Model
             'date_lock' => 'date',
             'closed_at' => 'datetime',
         ];
+    }
+
+    public function fiscalYear(): BelongsTo
+    {
+        return $this->belongsTo(FiscalYear::class, 'fiscal_year_id');
     }
 
     public function journalEntries()
@@ -146,7 +151,7 @@ class FiscalPeriod extends Model
         }
 
         if ($refusal = $period->postingRefusal($date)) {
-            throw new \App\Services\Accounting\FiscalPeriodClosed($refusal);
+            throw new FiscalPeriodClosed($refusal);
         }
     }
 

@@ -3,8 +3,8 @@
 use App\Http\Controllers\Accounting\AccountController;
 use App\Http\Controllers\Accounting\BillController;
 use App\Http\Controllers\Accounting\BudgetController;
-use App\Http\Controllers\Accounting\ExpenseClaimController;
 use App\Http\Controllers\Accounting\ExpenseCategoryController;
+use App\Http\Controllers\Accounting\ExpenseClaimController;
 use App\Http\Controllers\Accounting\FiscalPeriodController;
 use App\Http\Controllers\Accounting\JournalController;
 use App\Http\Controllers\Accounting\TaxRateController;
@@ -72,8 +72,8 @@ use App\Http\Controllers\Purchasing\PurchaseQuoteController;
 use App\Http\Controllers\Purchasing\SupplierController;
 use App\Http\Controllers\Purchasing\SupplierLedgerController;
 use App\Http\Controllers\Purchasing\SupplierPaymentController;
-use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\RegistersReportController;
+use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\Sales\CreditNoteController;
 use App\Http\Controllers\Sales\CustomerController;
 use App\Http\Controllers\Sales\DeliveryNoteController;
@@ -94,6 +94,7 @@ use App\Http\Controllers\Settings\CompanyController;
 use App\Http\Controllers\Settings\CurrencyController;
 use App\Http\Controllers\Settings\DashboardPreferenceController;
 use App\Http\Controllers\Settings\DiscountRuleController;
+use App\Http\Controllers\Settings\FiscalYearController;
 use App\Http\Controllers\Settings\MailSettingsController;
 use App\Http\Controllers\Settings\ManufacturingController;
 use App\Http\Controllers\Settings\ModuleController;
@@ -1564,6 +1565,14 @@ Route::middleware('auth')->group(function () {
         Route::post('/add-business', [AddBusinessController::class, 'store'])
             ->middleware('permission:settings.company.manage')->name('add-business.store');
 
+        Route::middleware('permission:settings.company.manage')->group(function () {
+            Route::get('/fiscal-years', [FiscalYearController::class, 'index'])->name('fiscal_years.index');
+            Route::get('/fiscal-years/create', [FiscalYearController::class, 'create'])->name('fiscal_years.create');
+            Route::post('/fiscal-years', [FiscalYearController::class, 'store'])->name('fiscal_years.store');
+            Route::post('/fiscal-years/{fiscalYear}/switch', [FiscalYearController::class, 'switch'])->name('fiscal_years.switch');
+            Route::post('/fiscal-years/{fiscalYear}/close', [FiscalYearController::class, 'close'])->name('fiscal_years.close');
+        });
+
         Route::get('/subscription', [SubscriptionController::class, 'index'])
             ->middleware('permission:settings.subscription.view')->name('subscription');
         Route::post('/subscription', [SubscriptionController::class, 'activate'])
@@ -1575,7 +1584,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/templates', [TemplateController::class, 'index'])->name('templates.index');
             Route::get('/templates/create', [TemplateController::class, 'create'])->name('templates.create');
             Route::get('/templates/{template}/edit', [TemplateController::class, 'edit'])->name('templates.edit');
-        Route::get('/templates/{template}/preview', [TemplateController::class, 'preview'])->name('templates.preview');
+            Route::get('/templates/{template}/preview', [TemplateController::class, 'preview'])->name('templates.preview');
         });
         Route::middleware('permission:settings.templates.manage')->group(function () {
             Route::post('/templates', [TemplateController::class, 'store'])->name('templates.store');

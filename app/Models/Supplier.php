@@ -111,6 +111,12 @@ class Supplier extends Model
      */
     public function balance(): float
     {
+        $year = FiscalYear::current();
+
+        if ($year) {
+            return $this->balanceForYear($year);
+        }
+
         $invoices = $this->purchaseInvoices()
             ->whereIn('status', ['sent', 'partially_paid', 'overdue', 'paid']);
 
@@ -127,5 +133,32 @@ class Supplier extends Model
             ->value('total');
 
         return round($this->openingBalance() + $billed - $paid - $credited, 2);
+    }
+
+    /**
+     * Balance within a single fiscal year: that year's opening balance plus
+     * all documents dated inside it.
+     */
+    protected function balanceForYear(FiscalYear $year): float
+    {
+        $opening = YearOpeningBalance::for($year->id, 'supplier', $this->id);
+
+        $billed = (float) $this->purchaseInvoices()
+            ->whereBetween('issue_date', [$year->start_date, $year->end_date])
+            ->whereIn('status', ['sent', 'partially_paid', 'overdue', 'paid'])
+            ->selectRaw('COALESCE(SUM(total * COALESCE(exchange_rate, 1)), 0) AS total')
+            ->value('total') ?: 0.0;
+
+        $paid = (float) $this->payments()
+            ->whereBetween('payment_date', [$year->start_date, $year->end_date])
+            ->selectRaw('COALESCE(SUM(amount * COALESCE(exchange_rate, 1)), 0) AS total')
+            ->value('total') ?: 0.0;
+
+        $credited = (float) $this->debitNotes()
+            ->whereBetween('issue_date', [$year->start_date, $year->end_date])
+            ->selectRaw('COALESCE(SUM(applied_amount * COALESCE(exchange_rate, 1)), 0) AS total')
+            ->value('total') ?: 0.0;
+
+        return round($opening + $billed - $paid - $credited, 2);
     }
 }

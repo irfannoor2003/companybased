@@ -75,6 +75,7 @@ return [
                 'mail' => ['view', 'manage'],
                 'manufacturing' => ['view', 'manage'],
                 'subscription' => ['view', 'manage'],
+                'fiscal_years' => ['view', 'manage'],
             ],
         ],
 
