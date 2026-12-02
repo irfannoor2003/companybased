@@ -21,30 +21,30 @@
                 @if ($years->count() > 1 && auth()->user()->can('settings.fiscal_years.view'))
                     <div class="ml-3 flex items-center gap-2">
                         <span class="text-xs font-medium text-ink-soft whitespace-nowrap">Year:</span>
-                        <div class="inline-flex items-center rounded-xl border border-line bg-surface">
-                            <form method="POST" action="{{ route('settings.fiscal_years.switch') }}" class="hidden year-switch-form" data-year="{{ $activeYear?->id }}">
+                        <div class="inline-flex items-center rounded-xl border border-line bg-surface p-0.5">
+                            <form method="POST" action="{{ route('settings.fiscal_years.switch') }}" class="hidden year-switch-form">
                                 @csrf
                                 <select name="fiscal_year_id">
                                     @foreach ($years as $year)
-                                        <option value="{{ $year->id }}" {{ $activeYear && $activeYear->id === $year->id ? 'selected' : '' }}>{{ $year->name }}</option>
+                                        <option value="{{ $year->id }}">{{ $year->name }}</option>
                                     @endforeach
                                 </select>
                             </form>
                             @foreach ($years as $year)
                                 <button
                                     type="button"
-                                    class="px-3 py-1.5 text-xs font-medium transition-colors
+                                    class="px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap
                                         {{ $activeYear && $activeYear->id === $year->id
-                                            ? 'bg-primary text-white'
+                                            ? 'bg-primary text-white shadow-sm'
                                             : 'text-ink-soft hover:bg-surface-muted hover:text-ink'
                                         }}
                                         {{ $year->is_closed ? 'opacity-50 cursor-not-allowed' : '' }}"
-                                    onclick="document.querySelector('.year-switch-form select').value = {{ $year->id }}; document.querySelector('.year-switch-form').submit();"
+                                    onclick="document.querySelector('.year-switch-form select[name=\"fiscal_year_id\"]').value = {{ $year->id }}; document.querySelector('.year-switch-form').submit();"
                                     {{ $year->is_closed ? 'disabled' : '' }}
                                 >
                                     {{ $year->name }}
                                     @if($activeYear && $activeYear->id === $year->id)
-                                        <span class="ml-1 text-[10px] opacity-75">●</span>
+                                        <span class="ml-0.5 text-[10px] leading-none opacity-80">active</span>
                                     @endif
                                 </button>
                             @endforeach
