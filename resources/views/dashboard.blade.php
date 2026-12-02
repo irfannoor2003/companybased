@@ -19,11 +19,10 @@
                 @endphp
 
                 @if ($activeYear && $years->count() > 1 && auth()->user()->can('settings.fiscal_years.view'))
-                    <form method="POST" action="{{ route('settings.fiscal_years.switch') }}" class="relative inline-flex items-center gap-1.5">
+                    <form method="POST" action="{{ route('settings.fiscal_years.switch') }}" class="relative inline-flex items-center gap-1">
                         @csrf
-                        <label class="text-xs font-medium text-ink-soft whitespace-nowrap">Year:</label>
                         <select name="fiscal_year_id" onchange="this.form.submit()"
-                            class="appearance-none border border-line rounded-lg bg-surface px-3 py-1.5 text-sm font-medium text-ink focus:outline-none focus:ring-1 focus:ring-primary pr-9 cursor-pointer"
+                            class="appearance-none border border-line rounded-lg bg-surface px-3 py-2 text-sm font-medium text-ink cursor-pointer hover:bg-surface-muted focus:outline-none focus:ring-1 focus:ring-primary pr-10"
                         >
                             @foreach ($years as $year)
                                 <option value="{{ $year->id }}" {{ $activeYear->id === $year->id ? 'selected' : '' }}>
