@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
+use App\Models\FiscalPeriod;
 use App\Models\SalesCustomer;
 use App\Models\Supplier;
 use App\Services\Accounting\FiscalPeriodService;
@@ -46,10 +47,14 @@ class AddBusinessController extends Controller
             ? Carbon::parse($validated['source_date'])->startOfDay()
             : now()->subYear()->startOfDay();
 
-        // A new business opens with its own calendar: the twelve months after
-        // the source date, all open. A gap here would silently stop enforcing
-        // the period at that date later.
-        $this->periods->generateMonths($sourceDate->copy()->addYear(), 12);
+        // A new business opens with its own calendar: twelve open periods, one
+        // per month of the year it starts in. Start after the last existing
+        // period so we never overlap one that was already created (e.g. from a
+        // previous "Add Business" click or manual entry).
+        $lastEnd = FiscalPeriod::query()->max('end_date');
+        $from = $lastEnd ? Carbon::parse($lastEnd) : $sourceDate->copy()->addYear();
+
+        $this->periods->generateMonths($from, 12);
 
         if ($validated['mode'] === 'copy') {
             $this->copyBalances($sourceDate);

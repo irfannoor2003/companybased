@@ -108,4 +108,35 @@ class AddBusinessTest extends TestCase
         $this->assertEqualsWithDelta(500.0, $supplier->fresh()->openingBalance(), 0.0005);
         $this->assertSame('2026-12-31', $supplier->fresh()->opening_balance_date?->toDateString());
     }
+
+    /** @test */
+    public function test_adding_a_business_starts_after_existing_periods_instead_of_overlapping(): void
+    {
+        $this->enableAllModules();
+
+        // Seed a January 2027 period as if it already exists.
+        FiscalPeriod::create([
+            'name' => 'January 2027',
+            'start_date' => '2027-01-01',
+            'end_date' => '2027-01-31',
+            'status' => 'open',
+        ]);
+
+        $countBefore = FiscalPeriod::count();
+
+        $superAdmin = User::where('email', 'superadmin@nexosdigital.test')->firstOrFail();
+
+        $this->actingAs($superAdmin)
+            ->post('/settings/add-business', [
+                'business_name' => 'Acme Trading (2027)',
+                'mode' => 'blank',
+            ])
+            ->assertRedirect(route('settings.add-business'));
+
+        // Twelve more periods were added, starting after January 2027.
+        $this->assertSame(12, FiscalPeriod::count() - $countBefore);
+        $firstNew = FiscalPeriod::where('start_date', '>', '2027-01-31')->oldest('start_date')->first();
+        $this->assertSame('February 2027', $firstNew->name);
+        $this->assertSame('January 2028', FiscalPeriod::latest('start_date')->first()->name);
+    }
 }
