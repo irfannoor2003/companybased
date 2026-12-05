@@ -1,6 +1,6 @@
 <x-app-layout :pageTitle="$customer->company_name">
     <x-slot name="header">
-        <x-page-header title="{{ $customer->company_name }}" description="{{ $customer->contact_name ?: 'Customer' }}" icon="users">
+        <x-page-header :title="$customer->company_name" :description="$customer->contact_name ?: 'Customer'" icon="users">
             <x-slot name="actions">
                 @if (auth()->user()->can('sales.customers.email'))
                     <x-button href="{{ route('sales.customers.email', $customer) }}" variant="secondary" icon="mail">Send Email</x-button>
