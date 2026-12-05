@@ -237,6 +237,10 @@
 
     .table-wrap {
         @apply overflow-x-auto rounded-xl border border-line;
+        /* The scroll container must be allowed to shrink below the table's
+           intrinsic width, otherwise it grows and pushes the PAGE sideways
+           instead of scrolling the table inside itself. */
+        max-width: 100%;
     }
 
     /*
@@ -264,6 +268,9 @@
 
     .table-base {
         @apply min-w-full divide-y divide-line text-sm;
+        /* Never break words mid-word (a name must not stack one letter per
+           line). Long values wrap at word boundaries below instead. */
+        word-break: normal;
     }
 
     .table-base thead {
@@ -280,13 +287,15 @@
 
     /*
      * Cells wrap by default so a long description or memo cannot be forced onto
-     * one line that shoves the numeric columns off-screen. `anywhere` also
-     * breaks a single 140-character pasted word. Numeric cells opt back out
-     * below, so "PKR 200,000.00" is never split across lines.
+     * one line that shoves the numeric columns off-screen. `break-word` wraps
+     * only at a word boundary or when a single word genuinely cannot fit �?"
+     * unlike `anywhere`, it never turns "Mushtaq" into a column of letters.
+     * Numeric cells opt back out below, so "PKR 200,000.00" is never split.
      */
     .table-base td {
         @apply px-4 py-3 align-middle;
-        overflow-wrap: anywhere;
+        overflow-wrap: break-word;
+        word-break: normal;
     }
 
     .table-base td.text-right,

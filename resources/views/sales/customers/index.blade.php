@@ -40,7 +40,8 @@
         @if ($customers->isEmpty())
             <x-empty-state icon="users" title="No customers found" description="Create a customer to start selling." />
         @else
-            <div class="table-wrap !border-0 !rounded-none">
+            {{-- Desktop: full table layout. Hidden on mobile. --}}
+            <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                 <table class="table-base">
                 <thead>
                     <tr>
@@ -116,6 +117,71 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Mobile: table hidden; separate div cards instead. --}}
+            <div class="sm:hidden divide-y divide-line">
+                @foreach ($customers as $customer)
+                    @php $balance = $customer->balance(); @endphp
+                    <div class="p-4">
+                        <a href="{{ route('sales.customers.show', $customer) }}" class="flex items-center gap-3">
+                            <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-ink">
+                                <x-icon name="company" class="size-4" />
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <p class="font-medium text-ink break-words">{{ $customer->company_name }}</p>
+                                <p class="text-xs text-ink-faint break-words">{{ $customer->email ?: 'No email' }}</p>
+                            </div>
+                            <x-sales.status-badge :status="$customer->is_active ? 'active' : 'inactive'" />
+                        </a>
+                        <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                            <div>
+                                <dt class="text-xs text-ink-faint">Short code</dt>
+                                <dd class="text-ink-soft font-mono break-words">{{ $customer->short_code ?: '—' }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Contact</dt>
+                                <dd class="text-ink-soft break-words">{{ $customer->contact_name ?: '—' }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Location</dt>
+                                <dd class="text-ink-soft break-words">{{ $customer->city ?: ($customer->country ?: '—') }}</dd>
+                            </div>
+                            <div class="text-right">
+                                <dt class="text-xs text-ink-faint">Balance</dt>
+                                <dd>
+                                    @if ($balance > 0)
+                                        <span class="font-medium text-rose-600 dark:text-rose-400">{{ money($balance, $customer->currency) }}</span>
+                                    @elseif ($balance < 0)
+                                        <span class="font-medium text-emerald-600 dark:text-emerald-400">{{ money($balance, $customer->currency) }}</span>
+                                    @else
+                                        <span class="font-medium text-ink-faint">{{ money(0, $customer->currency) }}</span>
+                                    @endif
+                                </dd>
+                            </div>
+                        </dl>
+                        <div class="mt-3 flex flex-wrap items-center gap-1">
+                            <a href="{{ route('sales.customers.show', $customer) }}" class="btn-ghost btn-icon btn-sm" title="View">
+                                <x-icon name="eye" class="size-4" />
+                            </a>
+                            @if (auth()->user()->can('sales.customers.edit'))
+                                <a href="{{ route('sales.customers.edit', $customer) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                    <x-icon name="edit" class="size-4" />
+                                </a>
+                            @endif
+                            @if (auth()->user()->can('sales.customers.delete'))
+                                <form method="POST" action="{{ route('sales.customers.destroy', $customer) }}"
+                                    onsubmit="return confirm('Delete customer {{ $customer->company_name }}? This also removes all their documents.');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                        <x-icon name="trash" class="size-4" />
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
             </div>
         @endif
 
