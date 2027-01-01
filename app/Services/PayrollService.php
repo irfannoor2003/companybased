@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AttendanceRecord;
 use App\Models\Employee;
+use App\Models\LeaveRequest;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
 use App\Models\SalaryStructure;
@@ -19,7 +20,21 @@ use Illuminate\Support\Facades\DB;
  */
 class PayrollService
 {
+    /** @var list<string> Warnings collected by the last generate() call. */
+    private array $warnings = [];
+
     public function __construct(private readonly AttendanceService $attendance) {}
+
+    /**
+     * Warnings from the last generation, such as an employee with no
+     * attendance records whose whole month was therefore treated as absence.
+     *
+     * @return list<string>
+     */
+    public function warnings(): array
+    {
+        return $this->warnings;
+    }
 
     /**
      * (Re)generate payslips for every employee with an active salary structure
@@ -39,6 +54,7 @@ class PayrollService
 
             $workDates = $this->workingDates($run->period_start, $run->period_end, $rules);
             $run->payslips()->forceDelete();
+            $this->warnings = [];
 
             $totals = ['gross' => 0.0, 'deductions' => 0.0, 'net' => 0.0];
 
@@ -94,6 +110,13 @@ class PayrollService
             ->get()
             ->keyBy(fn (AttendanceRecord $r) => $r->attendance_date->toDateString());
 
+        // A missing record counts as a full absence below. Say so out loud:
+        // a run generated before attendance was entered would otherwise
+        // silently deduct the whole month.
+        if ($workDates->isNotEmpty() && $records->filter(fn (AttendanceRecord $r) => $r->check_in_at)->isEmpty()) {
+            $this->warnings[] = 'No attendance records for '.$employee->fullName().' in this period - every working day was treated as absence.';
+        }
+
         $counts = ['present' => 0, 'late' => 0, 'short_leave' => 0, 'half_day' => 0, 'absent' => 0];
 
         foreach ($workDates as $date) {
@@ -115,7 +138,86 @@ class PayrollService
         }
 
         $gross = $structure->gross();
-        $dailyRate = $this->attendance->dailyRate($gross, $workDates->count());
+
+        /*
+         * The salary-sheet basis: rates from the BASIC salary over the month's
+         * working days and the length of a working day. The sheet divides by a
+         * flat 30-day month, which is exactly the structure's working_days
+         * field (default 30); the real working dates are only a fallback when
+         * that field is empty. Snapshotted onto the payslip so a later edit to
+         * the structure cannot rewrite history.
+         *
+         * Attendance deductions use this same per-day figure, because the
+         * salary sheet prices a missed day at basic / 30 (its column M is
+         * per-day rate x days). Using gross over the month's real working days
+         * instead made one absence cost far more than the sheet says.
+         */
+        $basic = (float) $structure->basic_salary;
+        $hoursPerDay = max(0.01, (float) ($structure->hours_per_day ?: 8));
+        $workingDays = max(1, (int) ($structure->working_days ?: ($workDates->count() ?: 30)));
+        $perDayRate = round($basic / $workingDays, 2);
+        $perHourRate = round($perDayRate / $hoursPerDay, 4);
+        $dailyRate = $perDayRate;
+
+        /*
+         * Overtime / undertime are opt-in per structure: a working day is not
+         * defined for every company, and turning extra hours into money by
+         * default would silently change every existing payslip.
+         */
+        $overtimeHours = 0.0;
+        $undertimeHours = 0.0;
+
+        if ($structure->compute_overtime) {
+            $standardMinutes = $hoursPerDay * 60;
+
+            foreach ($records as $record) {
+                if (! $record->check_in_at || ! $record->check_out_at) {
+                    continue;
+                }
+
+                $minutes = $record->work_minutes !== null
+                    ? (float) $record->work_minutes
+                    : (float) $record->check_in_at->diffInMinutes($record->check_out_at);
+
+                $difference = $minutes - $standardMinutes;
+
+                if ($difference > 0) {
+                    $overtimeHours += $difference / 60;
+                } elseif ($difference < 0) {
+                    $undertimeHours += abs($difference) / 60;
+                }
+            }
+        }
+
+        $overtimeMultiplier = (float) ($structure->overtime_multiplier ?: 1.5094);
+        $overtimeAmount = round($overtimeHours * $perHourRate * $overtimeMultiplier, 2);
+        $undertimeDeduction = round($undertimeHours * $perHourRate, 2);
+
+        // Approved leave days that fall on working dates inside this period.
+        // Recorded for the slip; the money is already handled by the absence
+        // rules above, so it is not deducted a second time.
+        $approvedLeave = LeaveRequest::query()
+            ->where('employee_id', $employee->id)
+            ->where('status', 'approved')
+            ->whereDate('start_date', '<=', $run->period_end)
+            ->whereDate('end_date', '>=', $run->period_start)
+            ->get();
+
+        $leaveDays = (float) $workDates->filter(
+            fn (Carbon $date) => $approvedLeave->contains(
+                fn (LeaveRequest $leave) => $date->copy()->betweenIncluded(
+                    $leave->start_date->copy()->startOfDay(),
+                    $leave->end_date->copy()->endOfDay(),
+                ),
+            ),
+        )->count();
+
+        // Bonus is recorded per slip; there is no automatic source for it yet.
+        $bonusDays = 0.0;
+        $bonusAmount = round($bonusDays * $perDayRate, 2);
+
+        // Extras fold into gross, so gross - deductions = net stays true.
+        $grossWithExtras = round($gross + $overtimeAmount - $undertimeDeduction + $bonusAmount, 2);
 
         // Each deduction is a money amount scaled by a headcount, and each product
         // is rounded to the scale before the three are added. Multiplying in float
@@ -179,13 +281,42 @@ class PayrollService
             $totalDeductions = Money::of($gross);
         }
 
-        $net = Money::subtract($gross, $totalDeductions);
+        $net = Money::subtract($grossWithExtras, $totalDeductions);
+
+        /*
+         * Salary advance: the outstanding balance, what this slip takes back
+         * (the agreed instalment, never more than is owed or than the pay can
+         * cover), and what remains. The payment figure is what the employee is
+         * actually handed after that recovery.
+         */
+        $advanceAmount = round((float) $structure->advance_balance, 2);
+        $advanceDeduction = round(max(0.0, min(
+            (float) $structure->advance_installment,
+            $advanceAmount,
+            (float) $net,
+        )), 2);
+        $advanceRemaining = round($advanceAmount - $advanceDeduction, 2);
+        $paymentAmount = Money::subtract($net, $advanceDeduction);
 
         return $run->payslips()->create([
             'employee_id' => $employee->id,
             'basic_salary' => (string) $structure->basic_salary,
             'allowances' => (string) $structure->allowances(),
-            'gross_pay' => Money::of($gross),
+            'gross_pay' => Money::of($grossWithExtras),
+            'working_days' => $workingDays,
+            'hours_per_day' => (string) $hoursPerDay,
+            'per_day_rate' => (string) $perDayRate,
+            'per_hour_rate' => (string) $perHourRate,
+            'overtime_hours' => (string) round($overtimeHours, 2),
+            'overtime_amount' => (string) $overtimeAmount,
+            'undertime_hours' => (string) round($undertimeHours, 2),
+            'undertime_deduction' => (string) $undertimeDeduction,
+            'leave_days' => (string) $leaveDays,
+            'bonus_days' => (string) $bonusDays,
+            'bonus_amount' => (string) $bonusAmount,
+            'advance_amount' => (string) $advanceAmount,
+            'advance_deduction' => (string) $advanceDeduction,
+            'advance_remaining' => (string) $advanceRemaining,
             'days_present' => $counts['present'],
             'days_late' => $counts['late'],
             'days_short_leave' => $counts['short_leave'],
@@ -195,6 +326,7 @@ class PayrollService
             'statutory_deductions' => $statutoryDeductions,
             'total_deductions' => $totalDeductions,
             'net_pay' => $net,
+            'payment_amount' => $paymentAmount,
         ]);
     }
 }

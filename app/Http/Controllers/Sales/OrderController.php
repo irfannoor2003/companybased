@@ -61,7 +61,7 @@ class OrderController extends Controller
     {
         $data = $this->validateData($request);
         $this->validateDiscountLimits($request->input('items', []), $data['currency'] ?? null);
-        $this->validateTaxRates($request->input('items', []), 'sales', $data['issue_date'] ?? null);
+        $this->validateTaxRates($request->input('items', []), 'sales', $data['issue_date'] ?? null, $request->boolean('no_tax'));
 
         $order = SalesOrder::create([
             'number' => next_document_number('order', 'SO'),
@@ -129,7 +129,7 @@ class OrderController extends Controller
     {
         $data = $this->validateData($request, $order->id);
         $this->validateDiscountLimits($request->input('items', []), $data['currency'] ?? null);
-        $this->validateTaxRates($request->input('items', []), 'sales', $data['issue_date'] ?? null);
+        $this->validateTaxRates($request->input('items', []), 'sales', $data['issue_date'] ?? null, $request->boolean('no_tax'));
 
         $order->update([
             'reference_number' => DocumentReference::fromRequest($data['reference_number'] ?? null),

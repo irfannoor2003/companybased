@@ -52,7 +52,8 @@
             @if ($entries->isEmpty())
                 <x-empty-state icon="document" title="No journal entries" description="Create a journal entry to start posting to the general ledger." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -106,6 +107,54 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($entries as $entry)
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <a href="{{ route('accounting.journal.show', $entry) }}" class="font-mono text-xs font-medium text-primary-ink break-words hover:underline">{{ $entry->number }}</a>
+                                <span class="text-xs text-ink-soft">{{ $entry->entry_date->format('Y-m-d') }}</span>
+                                <span class="ml-auto"><x-accounting.status-badge :status="$entry->status" /></span>
+                            </div>
+                            <p class="mt-1 text-sm text-ink-soft break-words">{{ $entry->description ?: '—' }}</p>
+                            <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Debits</dt>
+                                    <dd class="text-ink">{{ money($entry->totalDebits()) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Credits</dt>
+                                    <dd class="text-ink">{{ money($entry->totalCredits()) }}</dd>
+                                </div>
+                                <div class="col-span-2">
+                                    <dt class="text-xs text-ink-faint">Reference</dt>
+                                    <dd class="text-ink-soft break-words">{{ $entry->reference ?: '—' }}</dd>
+                                </div>
+                            </dl>
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                <a href="{{ route('accounting.journal.show', $entry) }}" class="btn-ghost btn-icon btn-sm" title="View">
+                                    <x-icon name="eye" class="size-4" />
+                                </a>
+                                @if (auth()->user()->can('accounting.journal_entries.edit') && $entry->status === 'draft')
+                                    <a href="{{ route('accounting.journal.edit', $entry) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                        <x-icon name="edit" class="size-4" />
+                                    </a>
+                                @endif
+                                @if (auth()->user()->can('accounting.journal_entries.delete') && $entry->status === 'draft')
+                                    <form method="POST" action="{{ route('accounting.journal.destroy', $entry) }}"
+                                        onsubmit="return confirm('Delete entry {{ $entry->number }}?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             @endif
 

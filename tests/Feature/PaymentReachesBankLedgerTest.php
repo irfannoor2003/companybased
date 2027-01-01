@@ -284,13 +284,14 @@ class PaymentReachesBankLedgerTest extends TestCase
         $payment = SalesPayment::firstOrFail();
         $amount = money($payment->amount, $payment->currency);
 
-        // The row itself plus the period total, and no third appearance. A
-        // duplicate would come from the derived bank leg being counted alongside
-        // the payment, which is the bug the exclusion exists to prevent.
+        // The page renders two layouts (desktop table, mobile cards), each showing
+        // the receipt once as a row and once in the period total: 2 × 2 = 4. A
+        // duplicate from the derived bank leg being counted alongside the payment
+        // -- the bug the exclusion exists to prevent -- would push this higher.
         $this->assertSame(
-            2,
+            4,
             substr_count($html, $amount),
-            'the receipt must appear once as a payment row and once in the period total',
+            'the receipt must appear once as a payment row and once in the period total, in each layout',
         );
 
         $this->assertStringNotContainsString(

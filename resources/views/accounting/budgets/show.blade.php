@@ -38,7 +38,8 @@
             @if ($budget->items->isEmpty())
                 <x-empty-state icon="chart" title="No lines" description="This budget has no account lines." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -71,6 +72,36 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($budget->items as $item)
+                        @php
+                            $actual = $item->actualAmount();
+                            $lineVariance = round($actual - (float) $item->budget_amount, 2);
+                            $overBudget = $item->account?->type === 'expense' ? $lineVariance > 0 : $lineVariance < 0;
+                        @endphp
+                        <div class="p-4">
+                            <p class="font-medium text-ink break-words">{{ $item->account?->name }}</p>
+                            <p class="font-mono text-xs text-ink-faint">{{ $item->account?->code }}</p>
+                            <p class="mt-0.5 text-xs text-ink-soft">{{ $item->account ? \App\Models\Account::typeLabel($item->account->type) : '—' }}</p>
+                            <dl class="mt-2 grid grid-cols-3 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Budgeted</dt>
+                                    <dd class="text-ink">{{ money($item->budget_amount, $budget->currency) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Actual</dt>
+                                    <dd class="text-ink">{{ money($actual, $budget->currency) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Variance</dt>
+                                    <dd class="font-medium {{ $overBudget ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400' }}">{{ $lineVariance >= 0 ? '+' : '−' }}{{ money(abs($lineVariance), $budget->currency) }}</dd>
+                                </div>
+                            </dl>
+                        </div>
+                    @endforeach
                 </div>
             @endif
         </x-card>

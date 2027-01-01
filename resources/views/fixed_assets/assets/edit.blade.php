@@ -27,7 +27,7 @@
                 </div>
 
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <x-input name="purchase_cost" label="Purchase cost" type="number" step="0.01" min="0" required value="{{ old('purchase_cost', $asset->purchase_cost) }}" :error="$errors->first('purchase_cost')" />
+                    <x-input name="purchase_cost" label="Purchase cost" type="number" step="0.01" min="0" required value="{{ old('purchase_cost', $asset->purchase_cost) }}" :readonly="$asset->payments->isNotEmpty() ? true : null" :hint="$asset->payments->isNotEmpty() ? 'Locked: payments have been recorded against this price.' : null" :error="$errors->first('purchase_cost')" />
                     <x-input name="salvage_value" label="Salvage value" type="number" step="0.01" min="0" value="{{ old('salvage_value', $asset->salvage_value) }}" :error="$errors->first('salvage_value')" />
                     <x-input name="useful_life_months" label="Useful life (months)" type="number" min="0" required value="{{ old('useful_life_months', $asset->useful_life_months) }}" :error="$errors->first('useful_life_months')" />
                 </div>
@@ -61,5 +61,58 @@
                 </div>
             </form>
         </x-card>
+
+        @if ($asset->payments->isNotEmpty())
+            <x-card class="mt-6" title="Purchase payments" description="Each paid row is a withdrawal from its account. Paying an installment posts it immediately.">
+                <div class="table-wrap">
+                    <table class="table-base">
+                        <thead>
+                            <tr>
+                                <th>Payment</th>
+                                <th>Due</th>
+                                <th class="text-right">Amount</th>
+                                <th>Account</th>
+                                <th>Status</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($asset->payments as $payment)
+                                <tr>
+                                    <td class="text-ink">{{ $payment->notes ?: 'Payment' }}</td>
+                                    <td class="text-ink-soft">{{ $payment->due_date->format('Y-m-d') }}</td>
+                                    <td class="text-right text-ink">{{ money($payment->amount) }}</td>
+                                    <td class="text-ink-soft">{{ $payment->bankAccount?->name ?: '—' }}</td>
+                                    <td>
+                                        @if ($payment->isPaid())
+                                            <x-badge color="success" dot>Paid {{ $payment->paid_at->format('Y-m-d') }}</x-badge>
+                                        @else
+                                            <x-badge color="warning" dot>Due</x-badge>
+                                        @endif
+                                    </td>
+                                    <td class="text-right">
+                                        @if (! $payment->isPaid() && $payment->bank_account_id && auth()->user()->can('fixed_assets.assets.edit'))
+                                            <form method="POST" action="{{ route('fixed_assets.assets.payments.pay', $payment) }}">
+                                                @csrf
+                                                <x-button type="submit" size="sm" variant="secondary" icon="check"
+                                                          onclick="return confirm('Pay {{ money($payment->amount) }} from {{ $payment->bankAccount?->name }}?');">
+                                                    Pay now
+                                                </x-button>
+                                            </form>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                        <tfoot>
+                            <tr class="border-t border-line font-semibold">
+                                <td colspan="2" class="py-2 text-ink">Paid {{ money($asset->paidAmount()) }}</td>
+                                <td colspan="4" class="py-2 text-right text-ink">Outstanding {{ money($asset->outstandingAmount()) }}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </x-card>
+        @endif
     </div>
 </x-app-layout>

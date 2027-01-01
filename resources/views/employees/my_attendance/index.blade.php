@@ -112,7 +112,8 @@
                 @if ($records->isEmpty())
                     <p class="px-5 py-6 text-sm text-ink-faint">No attendance records this month.</p>
                 @else
-                    <div class="table-wrap !border-0 !rounded-none">
+                    {{-- Desktop: full table layout. Hidden on mobile. --}}
+                    <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                         <table class="table-base">
                             <thead>
                                 <tr>
@@ -143,6 +144,42 @@
                                 @endforeach
                             </tbody>
                         </table>
+                    </div>
+
+                    {{-- Mobile: table hidden; separate div cards instead. --}}
+                    <div class="sm:hidden divide-y divide-line">
+                        @foreach ($records as $record)
+                            <div class="p-4">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-medium text-ink">{{ $record->attendance_date->format('Y-m-d') }}</span>
+                                    <span class="ml-auto"><x-employees.status-badge :status="$record->status ?? 'pending'" /></span>
+                                </div>
+                                <dl class="mt-2 grid grid-cols-2 gap-2 text-sm">
+                                    <div>
+                                        <dt class="text-xs text-ink-faint">In</dt>
+                                        <dd class="text-ink-soft">{{ $record->check_in_at?->format('H:i') ?: '—' }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs text-ink-faint">Out</dt>
+                                        <dd class="text-ink-soft">{{ $record->check_out_at?->format('H:i') ?: '—' }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs text-ink-faint">Work</dt>
+                                        <dd class="text-ink-soft">{{ $record->work_minutes ? gmdate('H:i', $record->work_minutes * 60) : '—' }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs text-ink-faint">Method</dt>
+                                        <dd>
+                                            @if ($record->method)
+                                                <x-employees.status-badge :status="$record->method" />
+                                            @else
+                                                <span class="text-ink-faint">—</span>
+                                            @endif
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </div>
+                        @endforeach
                     </div>
                 @endif
             </x-card>

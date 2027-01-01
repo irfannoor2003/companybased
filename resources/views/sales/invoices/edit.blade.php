@@ -1,9 +1,9 @@
 <x-app-layout :pageTitle="'Invoice '.$invoice->number">
     <x-slot name="header">
-        <x-page-header title="Invoice {{ $invoice->number }}" description="{{ $invoice->customer?->company_name }}" icon="invoice">
+        <x-page-header title="Invoice {{ $invoice->displayNumber() }}" description="{{ $invoice->party?->company_name }}" icon="invoice">
             <x-slot name="actions">
                 <div class="flex items-center gap-2">
-                    <x-document-preview type="Invoice" number="{{ $invoice->number }}" customerName="{{ $invoice->customer?->company_name }}" issueDate="{{ $invoice->issue_date }}" dueDate="{{ $invoice->due_date }}" currency="{{ $invoice->currency }}" notes="{{ $invoice->notes }}" />
+                    <x-document-preview type="Invoice" number="{{ $invoice->number }}" customerName="{{ $invoice->party?->company_name }}" issueDate="{{ $invoice->issue_date }}" dueDate="{{ $invoice->due_date }}" currency="{{ $invoice->currency }}" notes="{{ $invoice->notes }}" />
                     @if (auth()->user()->can('sales.invoices.view'))
                         <x-button :href="route('sales.invoices.show', $invoice)" variant="secondary" icon="eye" target="_blank" rel="noopener">View / Print</x-button>
                     @endif
@@ -24,11 +24,27 @@
                     @method('PUT')
 
                 <div class="grid grid-cols-1 gap-5 sm:grid-cols-2" x-data="currencyFromEntity()" x-init="initCurrencySelect()">
-                    <x-select name="customer_id" label="Customer" required @change="$event.target.value && syncCurrency($event.target)">
-                        @foreach ($customers as $customer)
-                            <option value="{{ $customer->id }}" data-currency="{{ $customer->currency ?? '' }}" @selected(old('customer_id', $invoice->customer_id) == $customer->id)>{{ $customer->company_name }}</option>
-                        @endforeach
+                    <div class="grid grid-cols-1 gap-5 sm:col-span-2 sm:grid-cols-2" x-data="{ partyType: '{{ old('party_type', $invoice->supplier_id ? 'vendor' : 'customer') }}' }">
+                        <x-select name="party_type" label="Bill to" x-model="partyType">
+                            <option value="customer">Customer</option>
+                            <option value="vendor">Vendor</option>
                         </x-select>
+                        <div x-show="partyType === 'customer'">
+                            <x-select name="customer_id" label="Customer" @change="$event.target.value && syncCurrency($event.target)" x-bind:disabled="partyType !== 'customer'">
+                                @foreach ($customers as $customer)
+                                    <option value="{{ $customer->id }}" data-currency="{{ $customer->currency ?? '' }}" @selected(old('customer_id', $invoice->customer_id) == $customer->id)>{{ $customer->company_name }}</option>
+                                @endforeach
+                            </x-select>
+                        </div>
+                        <div x-show="partyType === 'vendor'" x-cloak>
+                            <x-select name="supplier_id" label="Vendor" @change="$event.target.value && syncCurrency($event.target)" x-bind:disabled="partyType !== 'vendor'">
+                                <option value="">— Select vendor —</option>
+                                @foreach ($suppliers as $supplier)
+                                    <option value="{{ $supplier->id }}" data-currency="{{ $supplier->currency ?? '' }}" @selected(old('supplier_id', $invoice->supplier_id) == $supplier->id)>{{ $supplier->company_name }}</option>
+                                @endforeach
+                            </x-select>
+                        </div>
+                    </div>
                         <x-select name="status" label="Status">
                             @foreach (\App\Models\SalesInvoice::statusOptions() as $status)
                                 <option value="{{ $status }}" @selected(old('status', $invoice->status) === $status)>{{ ucfirst(str_replace('_', ' ', $status)) }}</option>

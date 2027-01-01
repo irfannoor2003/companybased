@@ -49,7 +49,8 @@
         @if ($orders->isEmpty())
             <x-empty-state icon="orders" title="No purchase orders found" description="Create or convert a purchase quote into an order." />
         @else
-            <div class="table-wrap !border-0 !rounded-none">
+            {{-- Desktop: full table layout. Hidden on mobile. --}}
+            <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                 <table class="table-base">
                     <thead>
                         <tr>
@@ -107,6 +108,61 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Mobile: table hidden; separate div cards instead. --}}
+            <div class="sm:hidden divide-y divide-line">
+                @foreach ($orders as $order)
+                    <div class="p-4">
+                        <div class="flex items-center gap-2">
+                            <a href="{{ route('suppliers.purchase_orders.edit', $order) }}" class="font-medium text-ink break-words hover:text-primary-ink">{{ $order->number }}</a>
+                            <span class="ml-auto"><x-suppliers.status-badge :status="$order->status" /></span>
+                        </div>
+                        <p class="mt-1 text-sm text-ink-soft break-words">{{ $order->supplier?->company_name }}</p>
+                        <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                            <div>
+                                <dt class="text-xs text-ink-faint">Ordered</dt>
+                                <dd class="text-ink-soft">{{ $order->order_date?->format('Y-m-d') }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Expected delivery</dt>
+                                <dd class="text-ink-soft">{{ $order->expected_delivery_date?->format('Y-m-d') ?: '—' }}</dd>
+                            </div>
+                            <div class="col-span-2">
+                                <dt class="text-xs text-ink-faint">Total</dt>
+                                <dd class="font-medium text-ink">{{ money($order->total, $order->currency) }}</dd>
+                            </div>
+                        </dl>
+                        <div class="mt-3 flex flex-wrap items-center gap-1">
+                            @if (auth()->user()->can('suppliers.purchase_orders.confirm') && $order->status === 'draft')
+                                <form method="POST" action="{{ route('suppliers.purchase_orders.confirm', $order) }}">
+                                    @csrf
+                                    <button type="submit" class="btn-ghost btn-icon btn-sm" title="Confirm order">
+                                        <x-icon name="check-circle" class="size-4" />
+                                    </button>
+                                </form>
+                            @endif
+                            @if (auth()->user()->can('suppliers.purchase_orders.view'))
+                                <a href="{{ route('suppliers.purchase_orders.show', $order) }}" class="btn-ghost btn-icon btn-sm" title="View">
+                                    <x-icon name="eye" class="size-4" />
+                                </a>
+                            @endif
+                            <a href="{{ route('suppliers.purchase_orders.edit', $order) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                <x-icon name="edit" class="size-4" />
+                            </a>
+                            @if (auth()->user()->can('suppliers.purchase_orders.delete'))
+                                <form method="POST" action="{{ route('suppliers.purchase_orders.destroy', $order) }}"
+                                    onsubmit="return confirm('Delete purchase order {{ $order->number }}?');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                        <x-icon name="trash" class="size-4" />
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
             </div>
         @endif
 

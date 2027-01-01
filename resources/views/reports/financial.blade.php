@@ -91,7 +91,8 @@
             @if ($trial['rows']->isEmpty())
                 <x-empty-state icon="accounting" title="No posted entries" description="Post journal entries to see the trial balance." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -123,6 +124,33 @@
                         </tfoot>
                     </table>
                 </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($trial['rows'] as $row)
+                        <div class="p-4">
+                            <p class="font-medium text-ink break-words">
+                                <span class="font-mono text-xs text-ink-faint">{{ $row['code'] }}</span>
+                                {{ $row['name'] }}
+                            </p>
+                            <p class="mt-0.5 text-xs text-ink-soft">{{ $row['type_label'] }}</p>
+                            <dl class="mt-2 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Debit</dt>
+                                    <dd class="font-medium text-ink">{{ $row['debit'] !== null ? money($row['debit']) : '—' }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Credit</dt>
+                                    <dd class="font-medium text-ink">{{ $row['credit'] !== null ? money($row['credit']) : '—' }}</dd>
+                                </div>
+                            </dl>
+                        </div>
+                    @endforeach
+                    <div class="flex items-center justify-between bg-surface-muted/50 px-4 py-3">
+                        <span class="font-semibold text-ink">Totals</span>
+                        <span class="text-sm font-bold text-ink">{{ money($trial['total_debit']) }} / {{ money($trial['total_credit']) }}</span>
+                    </div>
+                </div>
                 @if (abs($trial['total_debit'] - $trial['total_credit']) > 0.01)
                     <p class="px-5 py-3 text-xs text-rose-600 dark:text-rose-400">
                         Out of balance by {{ money(abs($trial['total_debit'] - $trial['total_credit'])) }} — review the journal.
@@ -135,7 +163,8 @@
             @if ($ledger->isEmpty())
                 <x-empty-state icon="document" title="No posted entries" description="No journal entries match the selected period." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -160,6 +189,30 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($ledger as $row)
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono text-xs text-ink-soft">{{ $row->entry?->entry_date?->format('Y-m-d') ?? '—' }}</span>
+                                <span class="font-mono text-xs text-ink-soft">{{ $row->entry?->number }}</span>
+                            </div>
+                            <p class="mt-1 text-sm font-medium text-ink break-words">{{ $row->account?->code }} · {{ $row->account?->name }}</p>
+                            <p class="mt-0.5 text-xs text-ink-soft break-words">{{ $row->memo ?: $row->entry?->description }}</p>
+                            <dl class="mt-2 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Debit</dt>
+                                    <dd class="font-medium text-ink">{{ (float) $row->debit > 0 ? money($row->debit) : '—' }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Credit</dt>
+                                    <dd class="font-medium text-ink">{{ (float) $row->credit > 0 ? money($row->credit) : '—' }}</dd>
+                                </div>
+                            </dl>
+                        </div>
+                    @endforeach
                 </div>
             @endif
         </x-card>

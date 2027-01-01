@@ -27,7 +27,8 @@
             @if ($byCategory->isEmpty())
                 <x-empty-state icon="assets" title="No data" description="Register assets to see the category summary." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -50,6 +51,33 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($byCategory as $row)
+                        <div class="p-4">
+                            <p class="font-medium text-ink break-words">{{ $row['category'] }}</p>
+                            <dl class="mt-2 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Count</dt>
+                                    <dd class="text-ink-soft">{{ $row['count'] }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Cost</dt>
+                                    <dd class="text-ink-soft">{{ money($row['cost']) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Depreciation</dt>
+                                    <dd class="text-warning">{{ money($row['depreciation']) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Book value</dt>
+                                    <dd class="font-medium text-ink">{{ money($row['book_value']) }}</dd>
+                                </div>
+                            </dl>
+                        </div>
+                    @endforeach
                 </div>
             @endif
         </x-card>

@@ -39,7 +39,8 @@
         @if ($suppliers->isEmpty())
             <x-empty-state icon="suppliers" title="No suppliers found" />
         @else
-            <div class="table-wrap !border-0 !rounded-none">
+            {{-- Desktop: full table layout. Hidden on mobile. --}}
+            <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                 <table class="table-base">
                     <thead>
                         <tr>
@@ -91,6 +92,57 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Mobile: table hidden; separate div cards instead. --}}
+            <div class="sm:hidden divide-y divide-line">
+                @foreach ($suppliers as $row)
+                    @php($s = $row['supplier'])
+                    <div class="p-4">
+                        <p class="font-medium text-ink break-words">{{ $s->company_name }}</p>
+                        <p class="text-xs text-ink-faint break-words">{{ $s->email ?: $s->contact_name }}</p>
+                        <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                            <div>
+                                <dt class="text-xs text-ink-faint">Billed</dt>
+                                <dd class="text-ink-soft">{{ money($row['billed'], $s->currency) }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Paid</dt>
+                                <dd class="text-ink-soft">{{ money($row['paid'], $s->currency) }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Overdue</dt>
+                                <dd>
+                                    @if ($row['overdue'] > 0)
+                                        <span class="font-medium text-rose-600 dark:text-rose-400">{{ money($row['overdue'], $s->currency) }}</span>
+                                    @else
+                                        <span class="text-ink-faint">—</span>
+                                    @endif
+                                </dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Balance</dt>
+                                <dd>
+                                    @if ($row['balance'] > 0)
+                                        <span class="font-medium text-rose-600 dark:text-rose-400">{{ money($row['balance'], $s->currency) }}</span>
+                                    @else
+                                        <span class="font-medium text-emerald-600 dark:text-emerald-400">{{ money($row['balance'], $s->currency) }}</span>
+                                    @endif
+                                </dd>
+                            </div>
+                        </dl>
+                        <div class="mt-3 flex flex-wrap items-center gap-1">
+                            <a href="{{ route('suppliers.supplier_ledger.show', $s) }}" class="btn-ghost btn-icon btn-sm" title="View ledger">
+                                <x-icon name="eye" class="size-4" />
+                            </a>
+                            @if (auth()->user()->can('suppliers.supplier_ledger.export'))
+                                <a href="{{ route('suppliers.supplier_ledger.export', $s) }}" class="btn-ghost btn-icon btn-sm" title="Export CSV">
+                                    <x-icon name="export" class="size-4" />
+                                </a>
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
             </div>
         @endif
     </x-card>

@@ -41,7 +41,8 @@
                 description="No data matches this report's definition. Try editing the report or adding data to this module."
             />
         @else
-            <div class="table-wrap !border-0 !rounded-none">
+            {{-- Desktop: full table layout. Hidden on mobile. --}}
+            <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                 <table class="table-base">
                     <thead>
                         <tr>
@@ -60,6 +61,20 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Mobile: table hidden; separate div cards instead. --}}
+            <div class="sm:hidden divide-y divide-line">
+                @foreach ($rows as $row)
+                    <div class="p-4">
+                        @foreach ($report->fields ?? [] as $field)
+                            <div class="flex justify-between gap-3 py-0.5 text-sm">
+                                <span class="shrink-0 text-xs text-ink-faint">{{ ucfirst(str_replace('_', ' ', $field)) }}</span>
+                                <span class="text-right text-ink-soft break-words">{{ $row[$field] ?? '—' }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                @endforeach
             </div>
         @endif
     </x-card>

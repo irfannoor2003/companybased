@@ -30,7 +30,8 @@
         @if ($rows->isEmpty())
             <x-empty-state icon="arrow-up" title="No outflows" description="No supplier payments or bank withdrawals in this period." />
         @else
-            <div class="table-wrap !border-0 !rounded-none">
+            {{-- Desktop: full table layout. Hidden on mobile. --}}
+            <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                 <table class="table-base">
                     <thead>
                         <tr>
@@ -59,6 +60,25 @@
                         </tr>
                     </tfoot>
                 </table>
+            </div>
+
+            {{-- Mobile: table hidden; separate div cards instead. --}}
+            <div class="sm:hidden divide-y divide-line">
+                @foreach ($rows as $row)
+                    <div class="p-4">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs text-ink-soft">{{ $row['date'] instanceof \DateTimeInterface ? $row['date']->format('Y-m-d') : $row['date'] }}</span>
+                            <span class="text-sm text-ink">{{ $row['source'] }}</span>
+                            <span class="ml-auto font-medium text-rose-600 dark:text-rose-400">−{{ money($row['amount']) }}</span>
+                        </div>
+                        <p class="mt-1 font-mono text-xs text-ink-soft">{{ $row['ref'] ?? '—' }}</p>
+                        <p class="mt-0.5 text-xs text-ink-soft break-words">{{ $row['desc'] ?? '—' }}</p>
+                    </div>
+                @endforeach
+                <div class="flex items-center justify-between px-4 py-3">
+                    <span class="font-semibold text-ink">Total</span>
+                    <span class="font-semibold text-rose-600 dark:text-rose-400">−{{ money($rows->sum('amount')) }}</span>
+                </div>
             </div>
         @endif
     </x-card>

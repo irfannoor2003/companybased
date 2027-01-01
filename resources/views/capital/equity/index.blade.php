@@ -37,7 +37,8 @@
             @if ($parties->isEmpty())
                 <x-empty-state icon="chart" title="No capital activity" description="Record contributions or drawings to see equity." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -58,6 +59,29 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($parties as $party)
+                        <div class="p-4">
+                            <p class="font-medium text-ink break-words">{{ $party['owner'] }}</p>
+                            <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Contributions</dt>
+                                    <dd class="text-success">{{ money($party['contributions']) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Drawings</dt>
+                                    <dd class="text-danger">{{ money($party['drawings']) }}</dd>
+                                </div>
+                                <div class="col-span-2">
+                                    <dt class="text-xs text-ink-faint">Equity</dt>
+                                    <dd class="font-semibold {{ $party['equity'] >= 0 ? 'text-success' : 'text-danger' }}">{{ money($party['equity']) }}</dd>
+                                </div>
+                            </dl>
+                        </div>
+                    @endforeach
                 </div>
             @endif
         </x-card>

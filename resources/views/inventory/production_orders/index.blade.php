@@ -45,7 +45,8 @@
         @if ($orders->isEmpty())
             <x-empty-state icon="zap" title="No production orders" description="Create a production order to manufacture finished items." />
         @else
-            <div class="table-wrap !border-0 !rounded-none">
+            {{-- Desktop: full table layout. Hidden on mobile. --}}
+            <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                 <table class="table-base">
                     <thead>
                         <tr>
@@ -109,6 +110,69 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Mobile: table hidden; separate div cards instead. --}}
+            <div class="sm:hidden divide-y divide-line">
+                @foreach ($orders as $order)
+                    <div class="p-4">
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono text-xs font-medium text-primary-ink">{{ $order->number }}</span>
+                            <span class="ml-auto"><x-inventory.status-badge :status="$order->status" /></span>
+                        </div>
+                        <p class="mt-1 font-medium text-ink break-words">{{ $order->item?->product?->name }}</p>
+                        <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                            <div>
+                                <dt class="text-xs text-ink-faint">Qty</dt>
+                                <dd class="text-ink-soft">{{ $order->quantity }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Warehouse</dt>
+                                <dd class="text-ink-soft break-words">{{ $order->warehouse?->name }}</dd>
+                            </div>
+                            <div class="col-span-2">
+                                <dt class="text-xs text-ink-faint">Schedule</dt>
+                                <dd class="text-ink-soft">
+                                    @if ($order->scheduled_start_date)
+                                        {{ $order->scheduled_start_date->format('Y-m-d') }}
+                                        @if ($order->scheduled_end_date)
+                                            → {{ $order->scheduled_end_date->format('Y-m-d') }}
+                                        @endif
+                                    @else
+                                        —
+                                    @endif
+                                </dd>
+                            </div>
+                        </dl>
+                        <div class="mt-3 flex flex-wrap items-center gap-1">
+                            @if (auth()->user()->can('inventory.production_orders.view'))
+                                <a href="{{ route('inventory.production_orders.show', $order) }}" class="btn-ghost btn-icon btn-sm" title="View">
+                                    <x-icon name="eye" class="size-4" />
+                                </a>
+                            @endif
+                            @if (auth()->user()->can('inventory.production_orders.edit'))
+                                <a href="{{ route('inventory.production_orders.edit', $order) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                    <x-icon name="edit" class="size-4" />
+                                </a>
+                                @if (auth()->user()->can('suppliers.purchase_invoices.create') && ! in_array($order->status, ['completed', 'cancelled']))
+                                    <a href="{{ route('suppliers.purchase_invoices.create', ['production_order' => $order->id]) }}" class="btn-ghost btn-icon btn-sm" title="Convert to purchase invoice">
+                                        <x-icon name="invoice" class="size-4" />
+                                    </a>
+                                @endif
+                                @if (auth()->user()->can('inventory.production_orders.delete'))
+                                    <form method="POST" action="{{ route('inventory.production_orders.destroy', $order) }}"
+                                        onsubmit="return confirm('Delete production order {{ $order->number }}?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                @endif
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
             </div>
         @endif
 

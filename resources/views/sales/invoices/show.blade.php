@@ -1,6 +1,6 @@
 <x-app-layout :pageTitle="'Invoice '.$invoice->number">
     <x-slot name="header">
-        <x-page-header title="Invoice {{ $invoice->number }}" description="{{ $invoice->customer?->company_name }}" icon="invoice" class="print:hidden">
+        <x-page-header title="Invoice {{ $invoice->displayNumber() }}" description="{{ $invoice->party?->company_name }}" icon="invoice" class="print:hidden">
             <x-slot name="actions">
                 {{-- Wrapped rather than marking each button: an unmarked action
                      bar is invisible in a browser and obvious on paper, and
@@ -70,18 +70,18 @@
 
             <div class="mb-6">
                 <h3 class="text-sm font-semibold text-ink-faint uppercase mb-2">Bill to</h3>
-                <p class="font-medium text-ink">{{ $invoice->customer?->company_name }}</p>
-                @if ($invoice->customer?->contact_name)
-                    <p class="text-sm text-ink-soft">{{ $invoice->customer->contact_name }}</p>
+                <p class="font-medium text-ink">{{ $invoice->party?->company_name }}</p>
+                @if ($invoice->party?->contact_name)
+                    <p class="text-sm text-ink-soft">{{ $invoice->party->contact_name }}</p>
                 @endif
-                @if ($invoice->customer?->address)
-                    <p class="text-sm text-ink-soft">{{ $invoice->customer->address }}</p>
+                @if ($invoice->party?->address)
+                    <p class="text-sm text-ink-soft">{{ $invoice->party->address }}</p>
                 @endif
-                @if ($invoice->customer?->tax_number)
-                    <p class="text-sm text-ink-soft">Tax: {{ $invoice->customer->tax_number }}</p>
+                @if ($invoice->party?->tax_number)
+                    <p class="text-sm text-ink-soft">Tax: {{ $invoice->party->tax_number }}</p>
                 @endif
-                @if ($invoice->customer?->short_code)
-                    <p class="text-sm text-ink-soft">Code: {{ $invoice->customer->short_code }}</p>
+                @if ($invoice->party?->short_code)
+                    <p class="text-sm text-ink-soft">Code: {{ $invoice->party->short_code }}</p>
                 @endif
             </div>
 
@@ -203,7 +203,7 @@
         <form method="POST" action="{{ route('sales.invoices.send_email', $invoice) }}" class="space-y-4">
             @csrf
             <div>
-                <x-input name="recipient_email" label="Recipient Email" type="email" required value="{{ old('recipient_email', $invoice->customer?->email) }}" placeholder="e.g. client@example.com" />
+                <x-input name="recipient_email" label="Recipient Email" type="email" required value="{{ old('recipient_email', $invoice->party?->email) }}" placeholder="e.g. client@example.com" />
             </div>
             <div>
                 <x-textarea name="message" label="Custom Note (Optional)" rows="3" placeholder="Add an optional message or payment reminder note...">{{ old('message') }}</x-textarea>

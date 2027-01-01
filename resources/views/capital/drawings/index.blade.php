@@ -51,7 +51,8 @@
             @if ($drawings->isEmpty())
                 <x-empty-state icon="arrow-right" title="No drawings" description="Record an owner drawing to get started." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -91,6 +92,45 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($drawings as $drawing)
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono font-medium text-ink break-words">{{ $drawing->reference }}</span>
+                                <span class="text-xs text-ink-soft">{{ $drawing->drawing_date?->format('Y-m-d') }}</span>
+                                <span class="ml-auto font-medium text-danger">{{ money($drawing->amount, $drawing->currency) }}</span>
+                            </div>
+                            <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Recipient</dt>
+                                    <dd class="text-ink-soft break-words">{{ $drawing->recipient }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Method</dt>
+                                    <dd class="text-ink-faint">{{ $drawing->method ? ucfirst(str_replace('_', ' ', $drawing->method)) : '—' }}</dd>
+                                </div>
+                            </dl>
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                @if (auth()->user()->can('capital_accounts.drawings.edit'))
+                                    <a href="{{ route('capital.drawings.edit', $drawing) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                        <x-icon name="edit" class="size-4" />
+                                    </a>
+                                @endif
+                                @if (auth()->user()->can('capital_accounts.drawings.delete'))
+                                    <form method="POST" action="{{ route('capital.drawings.destroy', $drawing) }}" class="inline" onsubmit="return confirm('Delete drawing {{ $drawing->reference }}?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-danger" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             @endif
 

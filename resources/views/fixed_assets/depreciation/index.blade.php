@@ -45,7 +45,8 @@
                     @if ($records->isEmpty())
                         <x-empty-state icon="clock" title="No depreciation records" description="Select the assets below and run depreciation for this period." />
                     @else
-                        <div class="table-wrap !border-0 !rounded-none">
+                        {{-- Desktop: full table layout. Hidden on mobile. --}}
+                        <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                             <table class="table-base">
                                 <thead>
                                     <tr>
@@ -71,6 +72,23 @@
                                     </tr>
                                 </tfoot>
                             </table>
+                        </div>
+
+                        {{-- Mobile: table hidden; separate div cards instead. --}}
+                        <div class="sm:hidden divide-y divide-line">
+                            @foreach ($records as $record)
+                                <div class="px-4 py-3">
+                                    <p class="text-xs text-ink-faint">{{ $record->asset?->asset_code }}</p>
+                                    <div class="flex items-center justify-between gap-3">
+                                        <span class="min-w-0 text-sm text-ink-soft break-words">{{ $record->asset?->name }}</span>
+                                        <span class="shrink-0 font-medium text-ink">{{ money($record->amount) }}</span>
+                                    </div>
+                                </div>
+                            @endforeach
+                            <div class="flex items-center justify-between px-4 py-3 font-semibold text-ink">
+                                <span>Total</span>
+                                <span>{{ money($periodTotal) }}</span>
+                            </div>
                         </div>
                     @endif
                 </div>

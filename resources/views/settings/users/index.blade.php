@@ -40,7 +40,8 @@
             @if ($users->isEmpty())
                 <x-empty-state icon="users" title="No users found" description="Try adjusting your filters, or create a new user." />
             @else
-                <div class="table-wrap !border-0 !rounded-none !border-b-0">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none !border-b-0">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -110,6 +111,54 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($users as $user)
+                        <div class="p-4">
+                            <div class="flex items-center gap-3">
+                                <div class="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary-ink">
+                                    {{ $user->initials() }}
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <p class="font-medium text-ink break-words">{{ $user->displayName() }}</p>
+                                    <p class="text-xs text-ink-faint break-words">{{ $user->email }}</p>
+                                </div>
+                                @if ($user->is_active)
+                                    <x-badge color="success" dot>Active</x-badge>
+                                @else
+                                    <x-badge color="danger" dot>Inactive</x-badge>
+                                @endif
+                            </div>
+                            <div class="mt-3 flex flex-wrap gap-1">
+                                @foreach ($user->roles->where('name', '!=', config('roles.super_admin')) as $role)
+                                    <x-badge color="primary">{{ $role->name }}</x-badge>
+                                @endforeach
+                            </div>
+                            @if ($user->access_until)
+                                <p class="mt-1 text-xs text-ink-faint">Access until {{ $user->access_until->format('M d, Y') }}</p>
+                            @endif
+                            <p class="mt-2 text-xs text-ink-soft">Last login: {{ $user->last_login_at ? $user->last_login_at->diffForHumans() : 'Never' }}</p>
+                            @if (auth()->user()->can('settings.users.manage'))
+                                <div class="mt-3 flex flex-wrap items-center gap-1">
+                                    <a href="{{ route('settings.users.edit', $user) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                        <x-icon name="edit" class="size-4" />
+                                    </a>
+                                    @if (! $user->is(auth()->user()) && ! $user->isSuperAdmin())
+                                        <form method="POST" action="{{ route('settings.users.destroy', $user) }}"
+                                            onsubmit="return confirm('Deactivate {{ $user->name }}? Their record is kept and can be restored.');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Deactivate">
+                                                <x-icon name="trash" class="size-4" />
+                                            </button>
+                                        </form>
+                                    @endif
+                                </div>
+                            @endif
+                        </div>
+                    @endforeach
                 </div>
             @endif
 

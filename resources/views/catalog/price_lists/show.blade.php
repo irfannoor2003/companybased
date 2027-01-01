@@ -1,6 +1,6 @@
 <x-app-layout :pageTitle="'Price list '.$priceList->name">
     <x-slot name="header">
-        <x-page-header title="{{ $priceList->name }}" description="Price list details and pricing." icon="money">
+        <x-page-header :title="$priceList->name" description="Price list details and pricing." icon="money">
             <x-slot name="actions">
                 @if (auth()->user()->can('catalog.price_lists.edit'))
                     <x-button :href="route('catalog.price_lists.edit', $priceList)" variant="secondary" icon="edit">Edit</x-button>
@@ -67,7 +67,8 @@
             @if ($priceList->items->isEmpty())
                 <x-empty-state icon="money" title="No products yet" description="Add products and prices to this price list." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -91,6 +92,24 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($priceList->items as $item)
+                        <div class="px-4 py-3">
+                            <div class="flex items-center gap-2">
+                                <div class="min-w-0 flex-1">
+                                    <p class="font-medium text-ink break-words">{{ $item->product?->name ?: '—' }}</p>
+                                    @if ($item->product?->category)
+                                        <p class="text-xs text-ink-faint break-words">{{ $item->product->category->name }}</p>
+                                    @endif
+                                </div>
+                                <span class="font-medium text-ink">{{ money($item->price, $currency) }}</span>
+                            </div>
+                            <p class="mt-0.5 font-mono text-xs text-ink-soft break-words">{{ $item->product?->sku ?: '—' }}</p>
+                        </div>
+                    @endforeach
                 </div>
             @endif
         </x-card>

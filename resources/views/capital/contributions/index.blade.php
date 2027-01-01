@@ -51,7 +51,8 @@
             @if ($contributions->isEmpty())
                 <x-empty-state icon="money" title="No contributions" description="Record an owner contribution to get started." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -91,6 +92,45 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($contributions as $contribution)
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono font-medium text-ink break-words">{{ $contribution->reference }}</span>
+                                <span class="text-xs text-ink-soft">{{ $contribution->contribution_date?->format('Y-m-d') }}</span>
+                                <span class="ml-auto font-medium text-success">{{ money($contribution->amount, $contribution->currency) }}</span>
+                            </div>
+                            <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Contributor</dt>
+                                    <dd class="text-ink-soft break-words">{{ $contribution->contributor }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Method</dt>
+                                    <dd class="text-ink-faint">{{ $contribution->method ? ucfirst(str_replace('_', ' ', $contribution->method)) : '—' }}</dd>
+                                </div>
+                            </dl>
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                @if (auth()->user()->can('capital_accounts.contributions.edit'))
+                                    <a href="{{ route('capital.contributions.edit', $contribution) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                        <x-icon name="edit" class="size-4" />
+                                    </a>
+                                @endif
+                                @if (auth()->user()->can('capital_accounts.contributions.delete'))
+                                    <form method="POST" action="{{ route('capital.contributions.destroy', $contribution) }}" class="inline" onsubmit="return confirm('Delete contribution {{ $contribution->reference }}?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-danger" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             @endif
 

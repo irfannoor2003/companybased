@@ -126,21 +126,23 @@ class TaxCalculator
      */
     public function ratesInForce(string $appliesTo, mixed $date = null): Collection
     {
+        $specific = collect();
+
         if ($appliesTo === 'sales' || $appliesTo === 'purchase') {
             $specific = TaxRate::query()
                 ->active()
                 ->inForceOn($appliesTo, $date)
                 ->get();
-
-            if ($specific->isNotEmpty()) {
-                return $specific;
-            }
         }
 
-        return TaxRate::query()
-            ->active()
-            ->inForceOn('both', $date)
-            ->get();
+        // A "both" rate is in force for every document kind, so it stays
+        // selectable even when a kind-specific rate exists. Only the default
+        // (rateFor) gives the specific rate priority; validation and the editor
+        // must see every rate that legitimately applies.
+        return $specific
+            ->merge(TaxRate::query()->active()->inForceOn('both', $date)->get())
+            ->unique('id')
+            ->values();
     }
 
     /**
@@ -163,6 +165,16 @@ class TaxCalculator
 
         foreach ($percents as $index => $submitted) {
             $submitted = Money::of($submitted);
+
+            /**
+             * Zero means "no tax on this line". The editor offers it as an
+             * explicit choice per line ("No tax"), and a line that charges
+             * nothing cannot disagree with the catalogue. A non-zero figure
+             * still has to match a rate in force.
+             */
+            if (Money::equals($submitted, '0')) {
+                continue;
+            }
 
             if ($rate === null) {
                 /**

@@ -193,15 +193,37 @@ trait DiscountLimit
         array $items,
         string $appliesTo = 'sales',
         mixed $date = null,
+        bool $allowNoTax = false,
     ): void {
+        /**
+         * The user explicitly chose "No tax" on this document.
+         *
+         * A zero percentage is otherwise refused, because a taxable document
+         * with no tax does not reconcile on a return. But an invoice issued
+         * without tax is a real, deliberate choice (an exempt customer, a
+         * non-taxable sale), so when the form says so, zero is allowed. The
+         * flag is submitted by the document form itself, not inferred.
+         */
+        if ($allowNoTax) {
+            return;
+        }
+
         if (! auth()->user()?->can('accounting.tax_rates.view')) {
             return;
         }
 
-        $percents = array_map(
-            fn ($item) => (float) ($item['tax_percent'] ?? 0),
-            $items,
-        );
+        // A line the user marked as a custom percentage is deliberate: there is
+        // no catalogue rate for it to match. The original index is kept so an
+        // error on a later line still names the right line.
+        $percents = [];
+
+        foreach ($items as $index => $item) {
+            if (! empty($item['tax_custom'])) {
+                continue;
+            }
+
+            $percents[$index] = (float) ($item['tax_percent'] ?? 0);
+        }
 
         $problems = app(\App\Services\Accounting\TaxCalculator::class)
             ->validatePercents($percents, $appliesTo, $date);

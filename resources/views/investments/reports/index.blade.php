@@ -27,7 +27,8 @@
             @if ($byType->isEmpty())
                 <x-empty-state icon="investments" title="No data" description="Add investments to see allocation." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -51,6 +52,32 @@
                         </tbody>
                     </table>
                 </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($byType as $row)
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <p class="font-medium text-ink break-words">{{ ucfirst(str_replace('_', ' ', $row['type'])) }}</p>
+                                <span class="ml-auto text-sm text-ink-soft">{{ $row['count'] }}</span>
+                            </div>
+                            <dl class="mt-2 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Cost</dt>
+                                    <dd class="text-ink-soft">{{ money($row['cost']) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Value</dt>
+                                    <dd class="font-medium text-ink">{{ money($row['value']) }}</dd>
+                                </div>
+                                <div class="col-span-2">
+                                    <dt class="text-xs text-ink-faint">Gain / Loss</dt>
+                                    <dd class="{{ $row['gain_loss'] >= 0 ? 'text-success' : 'text-danger' }}">{{ $row['gain_loss'] >= 0 ? '+' : '−' }}{{ money(abs($row['gain_loss'])) }}</dd>
+                                </div>
+                            </dl>
+                        </div>
+                    @endforeach
+                </div>
             @endif
         </x-card>
 
@@ -61,7 +88,8 @@
             @if ($byYear->isEmpty())
                 <x-empty-state icon="document" title="No dividends yet" description="Dividend income will appear here by year." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -78,6 +106,16 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($byYear as $row)
+                        <div class="flex items-center justify-between px-4 py-3">
+                            <span class="font-medium text-ink">{{ $row->year }}</span>
+                            <span class="font-medium text-success">{{ money($row->total) }}</span>
+                        </div>
+                    @endforeach
                 </div>
             @endif
         </x-card>

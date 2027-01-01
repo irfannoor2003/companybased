@@ -220,7 +220,7 @@ class CashFlowController extends Controller
 
         foreach ($receivablesDue as $invoice) {
             $days = (int) $today->diffInDays($invoice->due_date);
-            $rows->push(['type' => 'Inflow', 'number' => $invoice->number, 'party' => $invoice->customer?->company_name, 'due_date' => $invoice->due_date?->format('Y-m-d'), 'bucket' => $step(0, max(0, (($days + 29) / 30) * 30)), 'amount' => $invoice->balance()]);
+            $rows->push(['type' => 'Inflow', 'number' => $invoice->number, 'party' => $invoice->party?->company_name, 'due_date' => $invoice->due_date?->format('Y-m-d'), 'bucket' => $step(0, max(0, (($days + 29) / 30) * 30)), 'amount' => $invoice->balance()]);
         }
 
         foreach ($payablesDue as $invoice) {

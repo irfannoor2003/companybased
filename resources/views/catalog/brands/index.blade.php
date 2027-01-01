@@ -40,7 +40,8 @@
         @if ($brands->isEmpty())
             <x-empty-state icon="tag" title="No brands found" description="Create a brand to start organising your products." />
         @else
-            <div class="table-wrap !border-0 !rounded-none">
+            {{-- Desktop: full table layout. Hidden on mobile. --}}
+            <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                 <table class="table-base">
                     <thead>
                         <tr>
@@ -97,6 +98,48 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Mobile: table hidden; separate div cards instead. --}}
+            <div class="sm:hidden divide-y divide-line">
+                @foreach ($brands as $brand)
+                    <div class="p-4">
+                        <div class="flex items-center gap-3">
+                            <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-ink">
+                                <x-icon name="tag" class="size-4" />
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <p class="font-medium text-ink break-words">{{ $brand->name }}</p>
+                                @if ($brand->slug)
+                                    <p class="text-xs text-ink-faint break-words">{{ $brand->slug }}</p>
+                                @endif
+                            </div>
+                            @if ($brand->is_active)
+                                <x-badge color="success" dot>Active</x-badge>
+                            @else
+                                <x-badge color="danger" dot>Inactive</x-badge>
+                            @endif
+                        </div>
+                        <p class="mt-3 text-sm text-ink-soft">{{ $brand->products_count }} product{{ $brand->products_count === 1 ? '' : 's' }}</p>
+                        @if (auth()->user()->can('catalog.brands.edit'))
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                <a href="{{ route('catalog.brands.edit', $brand) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                    <x-icon name="edit" class="size-4" />
+                                </a>
+                                @if (auth()->user()->can('catalog.brands.delete') && $brand->products_count === 0)
+                                    <form method="POST" action="{{ route('catalog.brands.destroy', $brand) }}"
+                                        onsubmit="return confirm('Delete brand {{ $brand->name }}?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        @endif
+                    </div>
+                @endforeach
             </div>
         @endif
 

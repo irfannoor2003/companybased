@@ -94,7 +94,7 @@ class BankAccount extends Model
 
     public static function typeOptions(): array
     {
-        return ['checking', 'savings', 'cash'];
+        return ['checking', 'cash'];
     }
 
     /**

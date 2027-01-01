@@ -37,7 +37,8 @@
             @if ($backups->isEmpty())
                 <x-empty-state icon="database" title="No backups yet" description="Create your first backup to see it listed here." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -74,6 +75,31 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($backups as $backup)
+                        <div class="p-4">
+                            <p class="font-medium text-ink break-all">{{ $backup['name'] }}</p>
+                            <p class="mt-0.5 text-xs text-ink-soft">{{ number_format($backup['size'] / 1024, 1) }} KB · {{ \Carbon\Carbon::createFromTimestamp($backup['modified'])->diffForHumans() }}</p>
+                            @if (auth()->user()->can('settings.backup.manage'))
+                                <div class="mt-3 flex flex-wrap items-center gap-1">
+                                    <a href="{{ route('settings.backups.download', $backup['name']) }}" class="btn-ghost btn-icon btn-sm" title="Download">
+                                        <x-icon name="download" class="size-4" />
+                                    </a>
+                                    <form method="POST" action="{{ route('settings.backups.destroy', $backup['name']) }}"
+                                        onsubmit="return confirm('Delete this backup?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                </div>
+                            @endif
+                        </div>
+                    @endforeach
                 </div>
             @endif
         </x-card>

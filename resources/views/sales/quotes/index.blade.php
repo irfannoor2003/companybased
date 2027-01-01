@@ -49,7 +49,8 @@
         @if ($quotes->isEmpty())
             <x-empty-state icon="document" title="No quotes found" description="Create a quote to start the sales pipeline." />
         @else
-            <div class="table-wrap !border-0 !rounded-none">
+            {{-- Desktop: full table layout. Hidden on mobile. --}}
+            <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                 <table class="table-base">
                     <thead>
                         <tr>
@@ -108,6 +109,62 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Mobile: table hidden; separate div cards instead. --}}
+            <div class="sm:hidden divide-y divide-line">
+                @foreach ($quotes as $quote)
+                    <div class="p-4">
+                        <div class="flex items-center gap-2">
+                            <a href="{{ route('sales.quotes.edit', $quote) }}" class="font-medium text-ink break-words hover:text-primary-ink">{{ $quote->number }}</a>
+                            <span class="ml-auto"><x-sales.status-badge :status="$quote->status" /></span>
+                        </div>
+                        <p class="mt-1 text-sm text-ink-soft break-words">{{ $quote->customer?->company_name }}</p>
+                        <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                            <div>
+                                <dt class="text-xs text-ink-faint">Issued</dt>
+                                <dd class="text-ink-soft">{{ $quote->issue_date?->format('Y-m-d') }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Valid until</dt>
+                                <dd class="text-ink-soft">{{ $quote->valid_until?->format('Y-m-d') ?: '—' }}</dd>
+                            </div>
+                            <div class="col-span-2">
+                                <dt class="text-xs text-ink-faint">Total</dt>
+                                <dd class="font-medium text-ink">{{ money($quote->total, $quote->currency) }}</dd>
+                            </div>
+                        </dl>
+                        <div class="mt-3 flex flex-wrap items-center gap-1">
+                            @if (auth()->user()->can('sales.quotes.view'))
+                                <a href="{{ route('sales.quotes.show', $quote) }}" class="btn-ghost btn-icon btn-sm" title="View">
+                                    <x-icon name="eye" class="size-4" />
+                                </a>
+                            @endif
+                            <a href="{{ route('sales.quotes.edit', $quote) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                <x-icon name="edit" class="size-4" />
+                            </a>
+                            @if (auth()->user()->can('sales.quotes.convert') && ! $quote->isConverted())
+                                <form method="POST" action="{{ route('sales.quotes.convert', $quote) }}"
+                                    onsubmit="return confirm('Convert quote {{ $quote->number }} into a sales order?');">
+                                    @csrf
+                                    <button type="submit" class="btn-ghost btn-icon btn-sm" title="Convert to order">
+                                        <x-icon name="refresh" class="size-4" />
+                                    </button>
+                                </form>
+                            @endif
+                            @if (auth()->user()->can('sales.quotes.delete'))
+                                <form method="POST" action="{{ route('sales.quotes.destroy', $quote) }}"
+                                    onsubmit="return confirm('Delete quote {{ $quote->number }}?');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                        <x-icon name="trash" class="size-4" />
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
             </div>
         @endif
 

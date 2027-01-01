@@ -49,7 +49,7 @@
                 @if ($shipment->items->isEmpty())
                     <x-empty-state icon="package" title="No items" description="Add items on the edit page." />
                 @else
-                    <div class="table-wrap !border-0 !rounded-none">
+                    <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                         <table class="table-base">
                             <thead>
                                 <tr>
@@ -79,6 +79,40 @@
                                 @endforeach
                             </tbody>
                         </table>
+                    </div>
+
+                    {{-- Mobile: table hidden; separate div cards instead. --}}
+                    <div class="sm:hidden divide-y divide-line">
+                        @foreach ($shipment->items as $line)
+                            @php
+                                $variance = (float) $line->received_quantity - (float) $line->expected_quantity;
+                            @endphp
+                            <div class="p-4">
+                                <p class="font-medium text-ink break-words">{{ $line->product?->name }}{{ $line->product?->sku ? ' ('.$line->product->sku.')' : '' }}</p>
+                                <dl class="mt-2 grid grid-cols-2 gap-2 text-sm">
+                                    <div>
+                                        <dt class="text-xs text-ink-faint">Expected</dt>
+                                        <dd class="font-mono text-ink-soft">{{ number_format((float) $line->expected_quantity, 3) }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs text-ink-faint">Received</dt>
+                                        <dd class="font-mono text-ink-soft">{{ number_format((float) $line->received_quantity, 3) }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs text-ink-faint">Variance</dt>
+                                        <dd class="font-mono {{ $variance == 0 ? 'text-ink' : ($variance < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400') }}">{{ $variance > 0 ? '+' : '' }}{{ number_format($variance, 3) }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs text-ink-faint">Unit cost</dt>
+                                        <dd class="text-ink-soft">{{ $line->unit_cost ? money((float) $line->unit_cost, settings('company.currency')) : '—' }}</dd>
+                                    </div>
+                                    <div class="col-span-2">
+                                        <dt class="text-xs text-ink-faint">Notes</dt>
+                                        <dd class="text-ink-soft break-words">{{ $line->notes ?: '—' }}</dd>
+                                    </div>
+                                </dl>
+                            </div>
+                        @endforeach
                     </div>
                 @endif
             </x-card>

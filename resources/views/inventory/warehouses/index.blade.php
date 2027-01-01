@@ -36,7 +36,8 @@
         @if ($warehouses->isEmpty())
             <x-empty-state icon="building" title="No warehouses" description="Create a warehouse to start tracking stock locations." />
         @else
-            <div class="table-wrap !border-0 !rounded-none">
+            {{-- Desktop: full table layout. Hidden on mobile. --}}
+            <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                 <table class="table-base">
                     <thead>
                         <tr>
@@ -85,6 +86,38 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Mobile: table hidden; separate div cards instead. --}}
+            <div class="sm:hidden divide-y divide-line">
+                @foreach ($warehouses as $warehouse)
+                    <div class="p-4">
+                        <div class="flex items-center gap-2">
+                            <span class="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 font-mono text-xs font-medium text-primary-ink">{{ $warehouse->code }}</span>
+                            <span class="ml-auto"><x-inventory.status-badge :status="$warehouse->is_active ? 'active' : 'inactive'" /></span>
+                        </div>
+                        <p class="mt-1 font-medium text-ink break-words">{{ $warehouse->name }}</p>
+                        <p class="mt-0.5 text-xs text-ink-soft break-words">{{ $warehouse->address ?? '—' }}</p>
+                        <p class="mt-2 text-sm text-ink-soft">Stock lines: {{ $warehouse->stock_count }}</p>
+                        @if (auth()->user()->can('inventory.warehouses.edit'))
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                <a href="{{ route('inventory.warehouses.edit', $warehouse) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                    <x-icon name="edit" class="size-4" />
+                                </a>
+                                @if (auth()->user()->can('inventory.warehouses.delete'))
+                                    <form method="POST" action="{{ route('inventory.warehouses.destroy', $warehouse) }}"
+                                        onsubmit="return confirm('Delete warehouse {{ $warehouse->name }}?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        @endif
+                    </div>
+                @endforeach
             </div>
         @endif
 

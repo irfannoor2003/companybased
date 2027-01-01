@@ -7,6 +7,7 @@ use App\Models\Employee;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
 use App\Services\Accounting\LedgerPosting;
+use App\Services\AttendanceService;
 use App\Services\NotificationService;
 use App\Services\PayrollService;
 use App\Support\ExportsCsv;
@@ -138,7 +139,26 @@ class PayrollRunController extends Controller
         $this->payroll->generate($run, $employees);
 
         return redirect()->route('employees.payroll.show', $run)
-            ->with('toasts', [['type' => 'success', 'message' => "Payroll {$run->number} generated with {$run->payslips()->count()} payslips."]]);
+            ->with('toasts', $this->generationToasts($run, "Payroll {$run->number} generated with {$run->payslips()->count()} payslips."));
+    }
+
+    /**
+     * Success plus any attendance warning from the generation just run.
+     *
+     * @return list<array{type: string, message: string}>
+     */
+    private function generationToasts(PayrollRun $run, string $message): array
+    {
+        $toasts = [['type' => 'success', 'message' => $message]];
+
+        if ($warnings = $this->payroll->warnings()) {
+            $toasts[] = [
+                'type' => 'warning',
+                'message' => count($warnings).' employee(s) had no attendance records - every working day was treated as absence. Check attendance or adjust the payslips before approving.',
+            ];
+        }
+
+        return $toasts;
     }
 
     public function show(PayrollRun $run): View
@@ -181,6 +201,164 @@ class PayrollRunController extends Controller
     }
 
     /**
+     * The per-payslip corrections the salary sheet allows by hand: overtime and
+     * undertime, bonus, and how much of the advance this month recovers.
+     */
+    public function editPayslip(PayrollRun $run, Payslip $payslip): View
+    {
+        abort_unless((int) $payslip->payroll_run_id === (int) $run->id, 404);
+
+        $payslip->load('employee');
+
+        return view('employees.payroll.payslip-edit', compact('run', 'payslip'));
+    }
+
+    public function updatePayslip(Request $request, PayrollRun $run, Payslip $payslip): RedirectResponse
+    {
+        abort_unless((int) $payslip->payroll_run_id === (int) $run->id, 404);
+
+        if ($run->status === 'paid') {
+            return back()->with('toasts', [['type' => 'danger', 'message' => 'A paid payroll run cannot be edited.']]);
+        }
+
+        $data = $request->validate([
+            'overtime_hours' => ['nullable', 'numeric', 'min:0'],
+            'overtime_amount' => ['nullable', 'numeric', 'min:0'],
+            'undertime_hours' => ['nullable', 'numeric', 'min:0'],
+            'undertime_deduction' => ['nullable', 'numeric', 'min:0'],
+            'bonus_days' => ['nullable', 'numeric', 'min:0'],
+            'bonus_amount' => ['nullable', 'numeric', 'min:0'],
+            'advance_deduction' => ['nullable', 'numeric', 'min:0'],
+            'days_absent' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        /*
+         * Hours entered by hand price themselves when no amount is given.
+         *
+         * The sheet has both columns, and a clerk editing a payslip naturally
+         * types "2 hours" and expects the money to follow. Before this, hours
+         * were stored but never reached the gross, so the overtime amount
+         * silently stayed at zero. An explicit amount still wins: hours only
+         * fill it in when it is blank or zero.
+         */
+        $overtimeHours = (float) ($data['overtime_hours'] ?? 0);
+        $overtimeAmount = (float) ($data['overtime_amount'] ?? 0);
+
+        if ($overtimeHours > 0 && $overtimeAmount === 0.0) {
+            $multiplier = (float) ($payslip->employee?->activeSalaryStructure()?->overtime_multiplier ?: 1.5094);
+            $overtimeAmount = round($overtimeHours * (float) $payslip->per_hour_rate * $multiplier, 2);
+        }
+
+        $undertimeHours = (float) ($data['undertime_hours'] ?? 0);
+        $undertimeDeduction = (float) ($data['undertime_deduction'] ?? 0);
+
+        if ($undertimeHours > 0 && $undertimeDeduction === 0.0) {
+            $undertimeDeduction = round($undertimeHours * (float) $payslip->per_hour_rate, 2);
+        }
+
+        $gross = round(
+            (float) $payslip->basic_salary
+            + (float) $payslip->allowances
+            + $overtimeAmount
+            - $undertimeDeduction
+            + (float) ($data['bonus_amount'] ?? 0),
+            2,
+        );
+
+        /*
+         * Absence days are the one attendance figure the salary sheet lets a
+         * clerk type by hand. When they are submitted, the attendance
+         * deductions are re-priced from the payslip's own per-day rate (the
+         * sheet's basis) using the configured rules, instead of keeping the
+         * count that payroll generation derived from attendance records.
+         */
+        $daysAbsent = $payslip->days_absent;
+        $attendanceDeductions = $payslip->attendance_deductions;
+
+        if (array_key_exists('days_absent', $data) && $data['days_absent'] !== null) {
+            $daysAbsent = $data['days_absent'];
+
+            $attendance = app(AttendanceService::class);
+            $rules = $attendance->rules();
+            $dailyRate = (float) $payslip->per_day_rate;
+
+            $lateDed = Money::multiply(
+                $attendance->deductionFor('deduction_late_type', 'deduction_late_amount', $dailyRate, $rules),
+                (string) $payslip->days_late,
+            );
+
+            $shortLeaveDed = Money::multiply(
+                $attendance->deductionFor('deduction_short_leave_type', 'deduction_short_leave_amount', $dailyRate, $rules),
+                (string) $payslip->days_short_leave,
+            );
+
+            $absenceUnits = Money::add((string) $daysAbsent, Money::multiply('0.5', (string) $payslip->days_half_day));
+
+            $absentDed = Money::multiply(
+                $attendance->deductionFor('deduction_absent_type', 'deduction_absent_amount', $dailyRate, $rules),
+                $absenceUnits,
+            );
+
+            $attendanceDeductions = Money::add($lateDed, Money::add($shortLeaveDed, $absentDed));
+
+            if (Money::isGreaterThan($attendanceDeductions, $gross)) {
+                $attendanceDeductions = Money::of($gross);
+            }
+        }
+
+        $totalDeductions = Money::add($attendanceDeductions, $payslip->statutory_deductions);
+
+        if (Money::isGreaterThan($totalDeductions, $gross)) {
+            $totalDeductions = Money::of($gross);
+        }
+
+        $net = Money::subtract($gross, $totalDeductions);
+        $advanceAmount = (float) $payslip->advance_amount;
+
+        // Never recover more than is owed, or more than the pay can cover.
+        $advanceDeduction = round(max(0.0, min(
+            (float) ($data['advance_deduction'] ?? 0),
+            $advanceAmount,
+            $net,
+        )), 2);
+
+        $payslip->update([
+            'overtime_hours' => (string) ($data['overtime_hours'] ?? 0),
+            'overtime_amount' => (string) $overtimeAmount,
+            'undertime_hours' => (string) ($data['undertime_hours'] ?? 0),
+            'undertime_deduction' => (string) $undertimeDeduction,
+            'bonus_days' => (string) ($data['bonus_days'] ?? 0),
+            'bonus_amount' => (string) ($data['bonus_amount'] ?? 0),
+            'gross_pay' => (string) $gross,
+            'days_absent' => (string) $daysAbsent,
+            'attendance_deductions' => $attendanceDeductions,
+            'total_deductions' => $totalDeductions,
+            'advance_deduction' => (string) $advanceDeduction,
+            'advance_remaining' => (string) round($advanceAmount - $advanceDeduction, 2),
+            'net_pay' => $net,
+            'payment_amount' => (string) round((float) $net - $advanceDeduction, 2),
+        ]);
+
+        $this->refreshRunTotals($run);
+
+        return redirect()
+            ->route('employees.payroll.show', $run)
+            ->with('toasts', [['type' => 'success', 'message' => 'Payslip updated.']]);
+    }
+
+    /**
+     * Re-derive the run's headline totals from its payslips after a manual edit.
+     */
+    private function refreshRunTotals(PayrollRun $run): void
+    {
+        $run->update([
+            'total_gross' => (string) round((float) $run->payslips()->sum('gross_pay'), 2),
+            'total_deductions' => (string) round((float) $run->payslips()->sum('total_deductions'), 2),
+            'total_net' => (string) round((float) $run->payslips()->sum('net_pay'), 2),
+        ]);
+    }
+
+    /**
      * Regenerate payslips (respecting the original employee scope).
      */
     public function generate(PayrollRun $run): RedirectResponse
@@ -188,14 +366,13 @@ class PayrollRunController extends Controller
         if ($run->status === 'void') {
             return back()->with('toasts', [['type' => 'danger', 'message' => 'Void payroll runs cannot be regenerated.']]);
         }
-
         try {
             $this->payroll->generate($run);
         } catch (\RuntimeException $e) {
             return back()->with('toasts', [['type' => 'danger', 'message' => $e->getMessage()]]);
         }
 
-        return back()->with('toasts', [['type' => 'success', 'message' => 'Payslips regenerated.']]);
+        return back()->with('toasts', $this->generationToasts($run, 'Payslips regenerated.'));
     }
 
     public function markPaid(PayrollRun $run): RedirectResponse
@@ -232,6 +409,26 @@ class PayrollRunController extends Controller
 
             $ledger->payrollPaid($run->fresh());
 
+            // Recover the advance from each employee's pay setup, so the next
+            // payslip starts from the reduced balance.
+            foreach ($run->payslips()->with('employee')->get() as $payslip) {
+                $deduction = (float) $payslip->advance_deduction;
+
+                if ($deduction <= 0) {
+                    continue;
+                }
+
+                $structure = $payslip->employee?->activeSalaryStructure();
+
+                if (! $structure) {
+                    continue;
+                }
+
+                $structure->update([
+                    'advance_balance' => (string) max(0, round((float) $structure->advance_balance - $deduction, 2)),
+                ]);
+            }
+
             $run->update(['status' => 'paid', 'paid_at' => now()]);
         });
 
@@ -265,19 +462,35 @@ class PayrollRunController extends Controller
             'basic' => $p->basic_salary,
             'allowances' => $p->allowances,
             'gross' => $p->gross_pay,
+            'per_day' => $p->per_day_rate,
+            'per_hour' => $p->per_hour_rate,
+            'overtime_hours' => $p->overtime_hours,
+            'overtime' => $p->overtime_amount,
+            'undertime_hours' => $p->undertime_hours,
+            'undertime' => $p->undertime_deduction,
+            'leave_days' => $p->leave_days,
+            'bonus' => $p->bonus_amount,
             'present' => $p->days_present,
             'late' => $p->days_late,
             'short_leave' => $p->days_short_leave,
             'half_day' => $p->days_half_day,
             'absent' => $p->days_absent,
             'deductions' => $p->total_deductions,
+            'advance_deduction' => $p->advance_deduction,
+            'advance_remaining' => $p->advance_remaining,
             'net' => $p->net_pay,
+            'payment' => $p->payment_amount,
         ]);
 
         $useJson = $request->query('format') === 'json';
 
         return $useJson
             ? $this->streamJson($run->number.'.json', $rows)
-            : $this->streamCsv($run->number.'.csv', ['Code', 'Employee', 'Basic', 'Allowances', 'Gross', 'Present', 'Late', 'Short leave', 'Half day', 'Absent', 'Deductions', 'Net'], $rows->values());
+            : $this->streamCsv($run->number.'.csv', [
+                'Code', 'Employee', 'Basic', 'Allowances', 'Gross', 'Per day', 'Per hour',
+                'Overtime hours', 'Overtime', 'Undertime hours', 'Undertime', 'Leave days', 'Bonus',
+                'Present', 'Late', 'Short leave', 'Half day', 'Absent',
+                'Deductions', 'Advance deducted', 'Advance remaining', 'Net', 'Payment',
+            ], $rows->values());
     }
 }

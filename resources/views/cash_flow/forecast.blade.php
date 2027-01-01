@@ -44,7 +44,8 @@
             @if ($receivablesDue->isEmpty())
                 <x-empty-state icon="arrow-down" title="Nothing due" description="No outstanding customer invoices." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -66,6 +67,20 @@
                         </tbody>
                     </table>
                 </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($receivablesDue as $item)
+                        <div class="px-4 py-3">
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono text-xs font-medium text-primary-ink">{{ $item['number'] }}</span>
+                                <span class="text-xs text-ink-soft">{{ $item['due_date']?->format('Y-m-d') }}</span>
+                                <span class="ml-auto font-medium text-emerald-600 dark:text-emerald-400">{{ money($item['balance']) }}</span>
+                            </div>
+                            <p class="mt-1 text-sm text-ink break-words">{{ $item['customer'] ?? '—' }}</p>
+                        </div>
+                    @endforeach
+                </div>
             @endif
         </x-card>
 
@@ -73,7 +88,8 @@
             @if ($payablesDue->isEmpty())
                 <x-empty-state icon="arrow-up" title="Nothing due" description="No outstanding supplier invoices." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -94,6 +110,20 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($payablesDue as $item)
+                        <div class="px-4 py-3">
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono text-xs font-medium text-primary-ink">{{ $item['number'] }}</span>
+                                <span class="text-xs text-ink-soft">{{ $item['due_date']?->format('Y-m-d') }}</span>
+                                <span class="ml-auto font-medium text-rose-600 dark:text-rose-400">{{ money($item['balance']) }}</span>
+                            </div>
+                            <p class="mt-1 text-sm text-ink break-words">{{ $item['supplier'] ?? '—' }}</p>
+                        </div>
+                    @endforeach
                 </div>
             @endif
         </x-card>

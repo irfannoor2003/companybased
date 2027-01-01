@@ -43,6 +43,38 @@
                     <div class="border-t border-line pt-3"><dt class="text-ink-faint">Notes</dt><dd class="mt-1 text-ink-soft">{{ $claim->notes }}</dd></div>
                 @endif
             </dl>
+
+            @if ($claim->items->isNotEmpty())
+                <div class="mt-5 border-t border-line pt-4">
+                    <h4 class="text-xs font-medium uppercase tracking-wide text-ink-faint">Billed items</h4>
+                    <table class="mt-3 w-full text-sm">
+                        <thead>
+                            <tr class="text-left text-xs uppercase tracking-wide text-ink-faint">
+                                <th class="pb-2 font-medium">#</th>
+                                <th class="pb-2 font-medium">Item</th>
+                                <th class="pb-2 font-medium">Category</th>
+                                <th class="pb-2 text-right font-medium">Price</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($claim->items as $index => $item)
+                                <tr class="border-t border-line">
+                                    <td class="py-2 text-ink-faint">{{ $index + 1 }}</td>
+                                    <td class="py-2 text-ink">{{ $item->description }}</td>
+                                    <td class="py-2 text-ink-soft">{{ $item->category?->name ?: '—' }}</td>
+                                    <td class="py-2 text-right text-ink">{{ money($item->amount, $claim->currency) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                        <tfoot>
+                            <tr class="border-t border-line font-semibold">
+                                <td colspan="3" class="py-2 text-ink">Grand total ({{ $claim->items->count() }} {{ Str::plural('item', $claim->items->count()) }})</td>
+                                <td class="py-2 text-right text-ink">{{ money($claim->items->sum(fn ($item) => (float) $item->amount), $claim->currency) }}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            @endif
         </x-card>
 
         {{--

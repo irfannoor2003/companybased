@@ -31,9 +31,10 @@ document.addEventListener('alpine:init', () => {
             const id = Math.random().toString(36).slice(2);
 
             this.items.push({ id, message, type, visible: true });
-            this.$nextTick(() => {
-                setTimeout(() => this.dismiss(id), 4200);
-            });
+            // A plain timer: `this.$nextTick` is not available inside a store
+            // method here, and calling it threw before the second toast of a
+            // multi-toast flash could even be pushed.
+            setTimeout(() => this.dismiss(id), 4200);
         },
         dismiss(id) {
             this.items = this.items.filter((toast) => toast.id !== id);
@@ -543,11 +544,62 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('salesLineItems', (config) => ({
         currency: config.currency || 'USD',
         products: config.products || {},
-        items: config.items || [],
+        // Each line carries the chosen tax option (tax_choice) next to the
+        // numeric percentage, so "Custom" can hold its own typed figure.
+        items: (config.items || []).map((item) => {
+            const percent = Number(item.tax_percent) || 0;
+            const known = percent === 0
+                || (config.taxRates || []).some((rate) => String(rate.value) === String(percent));
+
+            return { ...item, tax_percent: percent, tax_choice: known ? String(percent) : 'custom' };
+        }),
+        bulkTax: '',
+        bulkTaxCustom: '',
         maxDiscount: config.maxDiscount ?? null,
         discountError: '',
+        taxRates: config.taxRates || [],
+        /**
+         * One tax for every line, or none. Each line keeps its own select, so a
+         * later per-line change still wins -- this only fills them in. With
+         * custom, the lines switch to their own "Custom %" choice so the typed
+         * figure stays editable per line.
+         */
+        applyTaxToAll(percent, custom = false) {
+            if (percent === '') return;
+            const value = String(Number(percent) || 0);
+            this.items.forEach((i) => {
+                i.tax_choice = custom ? 'custom' : value;
+                i.tax_percent = Number(value) || 0;
+            });
+        },
+        /**
+         * Keep the number and the dropdown in step: a preset writes its rate,
+         * while "Custom %" leaves whatever the user typed in the free input.
+         */
+        onTaxChoiceChange(i) {
+            const item = this.items[i];
+            if (item.tax_choice !== 'custom') {
+                item.tax_percent = Number(item.tax_choice) || 0;
+            }
+        },
+        /**
+         * One percentage discount for every line. Switches each line to percent
+         * mode so the figure applies the same way everywhere.
+         */
+        applyDiscountToAll(percent) {
+            if (percent === '') return;
+            const value = Number(percent) || 0;
+            this.items.forEach((i) => {
+                i.discount_mode = 'percent';
+                i.discount_percent = value;
+                i.discount_amount = 0;
+            });
+            this.discountError = '';
+        },
         addRow() {
-            this.items.push({ product_id: '', description: '', qty: 1, unit_price: 0, discount_mode: 'percent', discount_percent: 0, discount_amount: 0, tax_percent: 0 });
+            const custom = this.bulkTax === 'custom';
+            const bulk = custom ? String(this.bulkTaxCustom ?? '') : (this.bulkTax === '' ? '0' : this.bulkTax);
+            this.items.push({ product_id: '', description: '', qty: 1, unit_price: 0, discount_mode: 'percent', discount_percent: 0, discount_amount: 0, tax_percent: Number(bulk) || 0, tax_choice: custom ? 'custom' : bulk });
         },
         removeRow(i) {
             this.items.splice(i, 1);
@@ -633,9 +685,48 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('supplierLineItems', (config) => ({
         currency: config.currency || 'USD',
         products: config.products || {},
-        items: config.items || [],
+        // Same contract as the sales editor: the dropdown choice sits beside the
+        // numeric percentage so "Custom %" can hold a typed figure.
+        items: (config.items || []).map((item) => {
+            const percent = Number(item.tax_percent) || 0;
+            const known = percent === 0
+                || (config.taxRates || []).some((rate) => String(rate.value) === String(percent));
+
+            return { ...item, tax_percent: percent, tax_choice: known ? String(percent) : 'custom' };
+        }),
+        bulkTax: '',
+        bulkTaxCustom: '',
+        taxRates: config.taxRates || [],
+        // One tax (or none) for every line; each line keeps its own select.
+        // With custom, the lines switch to their own "Custom %" choice.
+        applyTaxToAll(percent, custom = false) {
+            if (percent === '') return;
+            const value = String(Number(percent) || 0);
+            this.items.forEach((i) => {
+                i.tax_choice = custom ? 'custom' : value;
+                i.tax_percent = Number(value) || 0;
+            });
+        },
+        onTaxChoiceChange(i) {
+            const item = this.items[i];
+            if (item.tax_choice !== 'custom') {
+                item.tax_percent = Number(item.tax_choice) || 0;
+            }
+        },
+        // One percentage discount for every line, in percent mode.
+        applyDiscountToAll(percent) {
+            if (percent === '') return;
+            const value = Number(percent) || 0;
+            this.items.forEach((i) => {
+                i.discount_mode = 'percent';
+                i.discount_percent = value;
+                i.discount_amount = 0;
+            });
+        },
         addRow() {
-            this.items.push({ product_id: '', account_id: '', description: '', qty: 1, unit_price: 0, discount_mode: 'percent', discount_percent: 0, discount_amount: 0, tax_percent: 0 });
+            const custom = this.bulkTax === 'custom';
+            const bulk = custom ? String(this.bulkTaxCustom ?? '') : (this.bulkTax === '' ? '0' : this.bulkTax);
+            this.items.push({ product_id: '', account_id: '', description: '', qty: 1, unit_price: 0, discount_mode: 'percent', discount_percent: 0, discount_amount: 0, tax_percent: Number(bulk) || 0, tax_choice: custom ? 'custom' : bulk });
         },
         removeRow(i) {
             this.items.splice(i, 1);

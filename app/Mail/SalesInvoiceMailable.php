@@ -38,7 +38,7 @@ class SalesInvoiceMailable extends CompanyMailable implements ShouldQueue
             markdown: 'emails.sales-invoice',
             with: array_merge($this->brandData(), [
                 'invoice' => $this->invoice,
-                'customer' => $this->invoice->customer,
+                'customer' => $this->invoice->party,
                 'customMessage' => $this->customMessage,
             ]),
         );
@@ -46,7 +46,7 @@ class SalesInvoiceMailable extends CompanyMailable implements ShouldQueue
 
     public function attachments(): array
     {
-        $this->invoice->loadMissing(['customer', 'items.product', 'payments', 'creditNotes', 'order.salesman']);
+        $this->invoice->loadMissing(['customer', 'supplier', 'items.product', 'payments', 'creditNotes', 'order.salesman']);
 
         // The same renderer as the download button, from the same payload. An emailed
         // invoice that looked different from the one on screen would be its own bug

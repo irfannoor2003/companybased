@@ -229,6 +229,27 @@ class TaxRateEngineTest extends TestCase
     }
 
     /**
+     * A "both" rate is in force for every document kind, so it must stay beside a
+     * kind-specific rate. Only the default gives the specific rate priority; the
+     * editor and the validator read this list, and dropping it hid a legitimate
+     * rate from the dropdown and refused a document that used it.
+     */
+    public function test_a_both_rate_stays_in_force_beside_a_specific_rate(): void
+    {
+        $this->rate(['code' => 'SALES', 'rate' => '5.0000', 'applies_to' => 'sales']);
+        $this->rate(['code' => 'BOTH', 'rate' => '18.0000', 'applies_to' => 'both']);
+
+        $rates = $this->calculator()->ratesInForce('sales', '2026-06-01');
+
+        $this->assertTrue($rates->contains(fn (TaxRate $rate) => $rate->code === 'SALES'));
+        $this->assertTrue($rates->contains(fn (TaxRate $rate) => $rate->code === 'BOTH'));
+
+        // A line at either rate is valid.
+        $this->assertSame([], $this->calculator()->validatePercents(['5'], 'sales', '2026-06-01'));
+        $this->assertSame([], $this->calculator()->validatePercents(['18'], 'sales', '2026-06-01'));
+    }
+
+    /**
      * The effective percentage is what gets written onto a document line, and
      * DocumentItems computes from that. So it must match the tax actually charged,
      * including compound.

@@ -31,7 +31,8 @@
             @if ($methods->isEmpty())
                 <x-empty-state icon="money" title="No payment methods" description="Add a payment method to use at the till." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -73,6 +74,38 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($methods as $method)
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono font-medium text-ink break-words">{{ $method->code }}</span>
+                                <x-badge :color="$method->is_cash ? 'success' : 'neutral'" class="ml-auto">{{ $method->is_cash ? 'Cash' : '—' }}</x-badge>
+                            </div>
+                            <p class="mt-1 text-sm text-ink-soft break-words">{{ $method->name }}</p>
+                            <div class="mt-2">
+                                <x-badge :color="$method->is_active ? 'success' : 'danger'">{{ $method->is_active ? 'Active' : 'Inactive' }}</x-badge>
+                            </div>
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                @if (auth()->user()->can('pos.payment_methods.edit'))
+                                    <a href="{{ route('pos.payment_methods.edit', $method) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                        <x-icon name="edit" class="size-4" />
+                                    </a>
+                                @endif
+                                @if (auth()->user()->can('pos.payment_methods.delete'))
+                                    <form method="POST" action="{{ route('pos.payment_methods.destroy', $method) }}" class="inline" onsubmit="return confirm('Delete {{ $method->name }}?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-danger" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             @endif
 

@@ -52,7 +52,8 @@
         @if ($transactions->isEmpty())
             <x-empty-state icon="money" title="No transactions" description="Record a deposit or withdrawal to get started." />
         @else
-            <div class="table-wrap !border-0 !rounded-none">
+            {{-- Desktop: full table layout. Hidden on mobile. --}}
+            <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                 <table class="table-base">
                     <thead>
                         <tr>
@@ -116,6 +117,53 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Mobile: table hidden; separate div cards instead. --}}
+            <div class="sm:hidden divide-y divide-line">
+                @foreach ($transactions as $transaction)
+                    <div class="p-4">
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono text-xs font-medium text-primary-ink">{{ $transaction->number }}</span>
+                            <span class="text-xs text-ink-soft">{{ $transaction->transaction_date?->format('Y-m-d') }}</span>
+                            <span class="ml-auto text-xs">
+                                @if ($transaction->isCredit())
+                                    <span class="size-1.5 inline-block rounded-full bg-emerald-500"></span>
+                                @else
+                                    <span class="size-1.5 inline-block rounded-full bg-rose-500"></span>
+                                @endif
+                                {{ ucfirst(str_replace('_', ' ', $transaction->type)) }}
+                            </span>
+                        </div>
+                        <p class="mt-2 text-sm text-ink break-words">{{ $transaction->account?->name }}</p>
+                        <p class="mt-0.5 text-xs text-ink-soft break-words">{{ $transaction->description ?? $transaction->counterparty ?? '—' }}</p>
+                        <div class="mt-2 flex items-center justify-between">
+                            <span class="text-xs {{ $transaction->is_reconciled ? 'font-medium text-emerald-600 dark:text-emerald-400' : 'text-ink-faint' }}">
+                                {{ $transaction->is_reconciled ? 'Reconciled' : 'Not reconciled' }}
+                            </span>
+                            <span class="font-medium {{ $transaction->isDebit() ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400' }}">
+                                {{ $transaction->isDebit() ? '−' : '+' }}{{ money($transaction->amount, $transaction->account?->currency) }}
+                            </span>
+                        </div>
+                        @if (auth()->user()->can('banking.transactions.edit'))
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                <a href="{{ route('banking.transactions.edit', $transaction) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                    <x-icon name="edit" class="size-4" />
+                                </a>
+                                @if (auth()->user()->can('banking.transactions.delete'))
+                                    <form method="POST" action="{{ route('banking.transactions.destroy', $transaction) }}"
+                                        onsubmit="return confirm('Delete transaction {{ $transaction->number }}?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        @endif
+                    </div>
+                @endforeach
             </div>
         @endif
 

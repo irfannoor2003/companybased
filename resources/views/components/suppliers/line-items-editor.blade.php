@@ -37,6 +37,29 @@
 
         return (new NumberFormatter('en', NumberFormatter::CURRENCY))->formatCurrency((float) $v, $code);
     };
+
+    // Purchase-side rates in force, so a bill line picks from the catalogue
+    // instead of typing a percentage. "No tax" is always offered as 0.
+    // Values are normalised ("18", not "18.0000") so the select, which compares
+    // strings, can display the number it sets.
+    $taxRateOptions = app(\App\Services\Accounting\TaxCalculator::class)
+        ->ratesInForce('purchase', now())
+        ->map(fn ($rate) => [
+            'value' => rtrim(rtrim(number_format((float) $rate->rate, 4, '.', ''), '0'), '.'),
+            'label' => $rate->name.' ('.$rate->label().')',
+        ])
+        ->unique('value')
+        ->values();
+
+    // A saved document keeps its older rate selectable instead of snapping to
+    // whatever is in force today.
+    $knownTaxRates = $taxRateOptions->pluck('value')->map(fn ($rate) => (float) $rate)->all();
+    $orphanTaxRates = collect($initialItems)
+        ->map(fn ($item) => (float) ($item['tax_percent'] ?? 0))
+        ->filter(fn ($percent) => $percent > 0 && ! in_array($percent, $knownTaxRates, true))
+        ->unique()
+        ->sort()
+        ->values();
 @endphp
 
 <div
@@ -44,11 +67,46 @@
         currency: {{ \Illuminate\Support\Js::from($currency) }},
         products: {{ \Illuminate\Support\Js::from($productsMap) }},
         items: {{ \Illuminate\Support\Js::from($initialItems) }},
+        taxRates: {{ \Illuminate\Support\Js::from($taxRateOptions) }},
     })"
 >
     <div class="mb-3 flex items-center justify-between gap-3">
         <p class="text-sm font-semibold text-ink">Line items</p>
         <x-button type="button" size="sm" variant="secondary" icon="plus" x-on:click="addRow()">Add line</x-button>
+    </div>
+
+    {{-- One choice fills every line at once; each line can still be changed after. --}}
+    <div class="mb-3 rounded-lg border border-line bg-surface-muted/40 p-3">
+        <div class="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <p class="text-xs font-semibold uppercase tracking-wide text-ink-faint">Apply to all lines</p>
+            <p class="text-xs text-ink-faint">Each line can still be changed on its own.</p>
+        </div>
+        <div class="grid items-end gap-3 sm:grid-cols-2 lg:max-w-xl">
+            <div>
+                <label class="field-label">Tax</label>
+                <div class="flex items-start gap-2">
+                    <select class="select-input flex-1" x-on:change="bulkTax = $event.target.value; if (bulkTax !== 'custom') applyTaxToAll(bulkTax)">
+                        <option value="">Choose…</option>
+                        <option value="0">No tax</option>
+                        @foreach ($taxRateOptions as $option)
+                            <option value="{{ $option['value'] }}">{{ $option['label'] }}</option>
+                        @endforeach
+                        <option value="custom">Custom %…</option>
+                    </select>
+                    <input
+                        x-show="bulkTax === 'custom'"
+                        type="number" min="0" max="100" step="0.01"
+                        class="input w-24" placeholder="Tax %" aria-label="Custom tax percent for all lines"
+                        x-model.number="bulkTaxCustom"
+                        x-on:input.debounce.300ms="applyTaxToAll($event.target.value, true)">
+                </div>
+            </div>
+            <div>
+                <label class="field-label">Discount %</label>
+                <input type="number" min="0" max="100" step="0.01" class="input" placeholder="e.g. 10"
+                    x-on:input.debounce.300ms="applyDiscountToAll($event.target.value)">
+            </div>
+        </div>
     </div>
 
     @include('components.partials.tax-rate-hint')
@@ -123,8 +181,24 @@
                     </div>
                 </div>
                 <div>
-                    <label class="field-label">Tax %</label>
-                    <input type="number" step="0.01" min="0" max="100" :name="'items[' + i + '][tax_percent]'" x-model="item.tax_percent" class="input">
+                    <label class="field-label">Tax</label>
+                    <select x-model="item.tax_choice" x-on:change="onTaxChoiceChange(i)" class="select-input">
+                        <option value="0">No tax</option>
+                        @foreach ($taxRateOptions as $option)
+                            <option value="{{ $option['value'] }}">{{ $option['label'] }}</option>
+                        @endforeach
+                        @foreach ($orphanTaxRates as $percent)
+                            <option value="{{ $percent }}">{{ $percent }}% (not in force)</option>
+                        @endforeach
+                        <option value="custom">Custom %…</option>
+                    </select>
+                    <input
+                        x-show="item.tax_choice === 'custom'"
+                        type="number" min="0" max="100" step="0.01"
+                        x-model.number="item.tax_percent"
+                        class="input mt-1" placeholder="Tax %" aria-label="Custom tax percent">
+                    <input type="hidden" :name="'items[' + i + '][tax_percent]'" :value="item.tax_percent">
+                    <input type="hidden" :name="'items[' + i + '][tax_custom]'" :value="item.tax_choice === 'custom' ? 1 : 0">
                 </div>
                 <div>
                     <label class="field-label">Net</label>

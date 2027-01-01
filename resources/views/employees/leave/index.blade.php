@@ -60,7 +60,8 @@
             @if ($requests->isEmpty())
                 <x-empty-state icon="calendar" title="No leave requests" description="No requests match the selected filters." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -95,6 +96,31 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($requests as $leave)
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <p class="min-w-0 flex-1 font-medium text-ink break-words">{{ $leave->employee?->fullName() ?: '—' }}</p>
+                                <x-badge :color="match ($leave->status) { 'approved' => 'success', 'rejected' => 'danger', 'cancelled' => 'neutral', default => 'warning' }" dot>
+                                    {{ ucfirst($leave->status) }}
+                                </x-badge>
+                            </div>
+                            <p class="mt-1 text-sm text-ink-soft">{{ ucfirst($leave->leave_type) }}</p>
+                            <p class="mt-1 text-xs text-ink-soft">{{ $leave->start_date?->format('M d, Y') }} → {{ $leave->end_date?->format('M d, Y') }}</p>
+                            <div class="mt-2 flex items-center justify-between text-xs text-ink-soft">
+                                <span>{{ $leave->days }} day(s)</span>
+                                <span>Requested {{ $leave->created_at?->format('M d, Y') ?: '—' }}</span>
+                            </div>
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                <a href="{{ route('employees.leave.show', $leave) }}" class="btn-ghost btn-icon btn-sm" title="View">
+                                    <x-icon name="eye" class="size-4" />
+                                </a>
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             @endif
 

@@ -67,34 +67,43 @@ class ExpenseClaimController extends Controller
     {
         $data = $this->validateData($request);
 
-        $figures = $this->discountFigures((float) $data['amount'], $data);
+        $amount = $this->claimAmount($data);
+        $figures = $this->discountFigures($amount, $data);
 
-        $claim = ExpenseClaim::create([
-            'number' => next_document_number('expense_claim', 'EC'),
-            'employee_name' => $data['employee_name'],
-            'expense_date' => $data['expense_date'],
-            /**
-             * `expense_type` is the legacy string column the list, the CSV and
-             * the older filters still read. It is synced to the chosen
-             * category's name rather than left out of step with what was
-             * actually selected.
-             */
-            'expense_type' => $this->typeNameFor((int) $data['expense_category_id']),
-            'expense_category_id' => $data['expense_category_id'],
-            'bank_account_id' => $data['bank_account_id'] ?? null,
-            'merchant' => $data['merchant'] ?? null,
-            /**
-             * `amount` is the figure the employee was actually billed — the
-             * discount off that bill rides along in its own columns — and
-             * `effectiveAmount()` is what the approval deducts.
-             */
-            'amount' => (float) $data['amount'],
-            'discount_percent' => $figures['percent'],
-            'discount_amount' => $figures['discount'],
-            'currency' => $data['currency'],
-            'status' => 'pending',
-            'notes' => $data['notes'] ?? null,
-        ]);
+        $claim = DB::transaction(function () use ($data, $amount, $figures): ExpenseClaim {
+            $claim = ExpenseClaim::create([
+                'number' => next_document_number('expense_claim', 'EC'),
+                'employee_name' => $data['employee_name'],
+                'expense_date' => $data['expense_date'],
+                /**
+                 * `expense_type` is the legacy string column the list, the CSV and
+                 * the older filters still read. It is synced to the chosen
+                 * category's name rather than left out of step with what was
+                 * actually selected.
+                 */
+                'expense_type' => $this->typeNameFor((int) $data['expense_category_id']),
+                'expense_category_id' => $data['expense_category_id'],
+                'bank_account_id' => $data['bank_account_id'] ?? null,
+                'merchant' => $data['merchant'] ?? null,
+                /**
+                 * `amount` is the figure the employee was actually billed — the
+                 * discount off that bill rides along in its own columns — and
+                 * `effectiveAmount()` is what the approval deducts. In billing
+                 * mode it is the server-side sum of the rows, never the total
+                 * the browser happened to display.
+                 */
+                'amount' => $amount,
+                'discount_percent' => $figures['percent'],
+                'discount_amount' => $figures['discount'],
+                'currency' => $data['currency'],
+                'status' => 'pending',
+                'notes' => $data['notes'] ?? null,
+            ]);
+
+            $this->syncItems($claim, $data);
+
+            return $claim;
+        });
 
         app(NotificationService::class)->notifyStaff(
             'accounting.expense_claims.view',
@@ -111,11 +120,15 @@ class ExpenseClaimController extends Controller
 
     public function show(ExpenseClaim $claim): View
     {
+        $claim->loadMissing('items.category');
+
         return view('accounting.expense_claims.show', compact('claim'));
     }
 
     public function edit(ExpenseClaim $claim): View
     {
+        $claim->loadMissing('items.category');
+
         return view('accounting.expense_claims.edit', array_merge($this->formData(), compact('claim')));
     }
 
@@ -141,7 +154,8 @@ class ExpenseClaimController extends Controller
         // unwind by design.
         $wasPosted = $claim->status === 'approved';
 
-        $figures = $this->discountFigures((float) $data['amount'], $data);
+        $amount = $this->claimAmount($data);
+        $figures = $this->discountFigures($amount, $data);
 
         if ($wasPosted) {
             $claim->loadMissing(['expenseCategory.account', 'paidFrom']);
@@ -153,19 +167,23 @@ class ExpenseClaimController extends Controller
         }
 
         try {
-            $claim->update([
-                'employee_name' => $data['employee_name'],
-                'expense_date' => $data['expense_date'],
-                'expense_type' => $this->typeNameFor((int) $data['expense_category_id']),
-                'expense_category_id' => $data['expense_category_id'],
-                'bank_account_id' => $data['bank_account_id'] ?? null,
-                'merchant' => $data['merchant'] ?? null,
-                'amount' => (float) $data['amount'],
-                'discount_percent' => $figures['percent'],
-                'discount_amount' => $figures['discount'],
-                'currency' => $data['currency'],
-                'notes' => $data['notes'] ?? null,
-            ]);
+            DB::transaction(function () use ($claim, $data, $amount, $figures): void {
+                $claim->update([
+                    'employee_name' => $data['employee_name'],
+                    'expense_date' => $data['expense_date'],
+                    'expense_type' => $this->typeNameFor((int) $data['expense_category_id']),
+                    'expense_category_id' => $data['expense_category_id'],
+                    'bank_account_id' => $data['bank_account_id'] ?? null,
+                    'merchant' => $data['merchant'] ?? null,
+                    'amount' => $amount,
+                    'discount_percent' => $figures['percent'],
+                    'discount_amount' => $figures['discount'],
+                    'currency' => $data['currency'],
+                    'notes' => $data['notes'] ?? null,
+                ]);
+
+                $this->syncItems($claim, $data);
+            });
         } catch (\RuntimeException $e) {
             // The only runtime the update guard can raise is a claim that
             // moved to awaiting-approval between the check above and this
@@ -330,7 +348,19 @@ public function reimburse(Request $request, ExpenseClaim $claim): RedirectRespon
 
     private function validateData(Request $request): array
     {
+        /*
+         * Two entry styles share one form: a single amount, or a billing list
+         * of rows whose sum is the amount. The mode decides which fields are
+         * required, and the total is always recomputed on the server from the
+         * rows, never taken from the browser.
+         */
+        $mode = $request->input('entry_mode') === 'billing' ? 'billing' : 'single';
+        $request->merge(['entry_mode' => $mode]);
+
+        $billing = $mode === 'billing';
+
         return $request->validate([
+            'entry_mode' => ['required', Rule::in(['single', 'billing'])],
             'employee_name' => ['required', 'string', 'max:255'],
             'expense_date' => ['required', 'date'],
             /**
@@ -349,7 +379,15 @@ public function reimburse(Request $request, ExpenseClaim $claim): RedirectRespon
              */
             'bank_account_id' => ['nullable', Rule::exists('bank_accounts', 'id')],
             'merchant' => ['nullable', 'string', 'max:255'],
-            'amount' => ['required', 'numeric', 'gt:0'],
+            // In billing mode the amount is derived from the rows below.
+            'amount' => $billing ? ['nullable', 'numeric', 'min:0'] : ['required', 'numeric', 'gt:0'],
+            'items' => $billing ? ['required', 'array', 'min:1'] : ['nullable', 'array'],
+            // The row rules only apply in billing mode: the form keeps its
+            // billing inputs in the page (hidden) even for a single amount, so
+            // they are always submitted and must not be validated as rows.
+            'items.*.description' => $billing ? ['required', 'string', 'max:255'] : ['nullable'],
+            'items.*.amount' => $billing ? ['required', 'numeric', 'gt:0'] : ['nullable'],
+            'items.*.expense_category_id' => ['nullable', Rule::exists('expense_categories', 'id')->where('is_active', true)],
             /**
              * The discount off the billed figure. Optional, and mutually
              * exclusive in practice with the fixed-amount field below: a claim
@@ -360,7 +398,55 @@ public function reimburse(Request $request, ExpenseClaim $claim): RedirectRespon
             'discount_amount' => ['nullable', 'numeric', 'min:0'],
             'currency' => ['required', 'string', 'max:8'],
             'notes' => ['nullable', 'string', 'max:5000'],
+        ], [
+            'items.required' => 'Add at least one item to the bill.',
+            'items.min' => 'Add at least one item to the bill.',
+            'items.*.description.required' => 'Every item needs a description.',
+            'items.*.amount.required' => 'Every item needs a price.',
+            'items.*.amount.gt' => 'Every item price must be more than zero.',
         ]);
+    }
+
+    /**
+     * The claimed amount: the entered figure, or the sum of the billing rows.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function claimAmount(array $data): float
+    {
+        if (($data['entry_mode'] ?? 'single') === 'billing') {
+            return round(collect($data['items'] ?? [])->sum(fn ($item) => (float) ($item['amount'] ?? 0)), 2);
+        }
+
+        return (float) $data['amount'];
+    }
+
+    /**
+     * Keep the claim's billed rows in step with the form: billing mode replaces
+     * them with the submitted list, single mode removes any that a previous
+     * edit had left behind.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function syncItems(ExpenseClaim $claim, array $data): void
+    {
+        $claim->items()->delete();
+
+        if (($data['entry_mode'] ?? 'single') !== 'billing') {
+            return;
+        }
+
+        $rows = collect($data['items'] ?? [])
+            ->filter(fn ($item) => trim((string) ($item['description'] ?? '')) !== '')
+            ->values()
+            ->map(fn ($item, $index) => [
+                'expense_category_id' => $item['expense_category_id'] ?? null,
+                'description' => trim((string) $item['description']),
+                'amount' => round((float) ($item['amount'] ?? 0), 2),
+                'sort_order' => $index,
+            ]);
+
+        $claim->items()->createMany($rows->all());
     }
 
     /**

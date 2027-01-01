@@ -7,6 +7,7 @@ use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ExpenseClaim extends Model
@@ -80,6 +81,17 @@ public function submittableStatuses(): array
     public function expenseCategory(): BelongsTo
     {
         return $this->belongsTo(ExpenseCategory::class);
+    }
+
+    /**
+     * The billed rows of a "billing" style claim (text + price each).
+     *
+     * Empty for a claim entered as one amount. When present, their sum is the
+     * claim's amount, and the details page lists them under the claim.
+     */
+    public function items(): HasMany
+    {
+        return $this->hasMany(ExpenseClaimItem::class)->orderBy('sort_order')->orderBy('id');
     }
 
     /**

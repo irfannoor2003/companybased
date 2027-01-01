@@ -51,7 +51,8 @@
             @if ($disposals->isEmpty())
                 <x-empty-state icon="arrow-right" title="No disposals" description="Record a disposal to retire an asset." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -97,6 +98,53 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($disposals as $disposal)
+                        @php $gainLoss = round((float) $disposal->proceeds - (float) $disposal->book_value, 2); @endphp
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs text-ink-soft">{{ $disposal->disposal_date?->format('Y-m-d') }}</span>
+                                <x-badge color="neutral" class="ml-auto">{{ ucfirst($disposal->method) }}</x-badge>
+                            </div>
+                            <p class="mt-1 text-sm text-ink-soft break-words">
+                                <span class="font-mono text-xs text-ink-faint">{{ $disposal->asset?->asset_code }}</span>
+                                {{ $disposal->asset?->name }}
+                            </p>
+                            <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Book value</dt>
+                                    <dd class="text-ink-soft">{{ money($disposal->book_value) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Proceeds</dt>
+                                    <dd class="font-medium text-success">{{ money($disposal->proceeds) }}</dd>
+                                </div>
+                                <div class="col-span-2">
+                                    <dt class="text-xs text-ink-faint">Gain / Loss</dt>
+                                    <dd class="font-medium {{ $gainLoss >= 0 ? 'text-success' : 'text-danger' }}">{{ $gainLoss >= 0 ? '+' : '−' }}{{ money(abs($gainLoss)) }}</dd>
+                                </div>
+                            </dl>
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                @if (auth()->user()->can('fixed_assets.disposals.edit'))
+                                    <a href="{{ route('fixed_assets.disposals.edit', $disposal) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                        <x-icon name="edit" class="size-4" />
+                                    </a>
+                                @endif
+                                @if (auth()->user()->can('fixed_assets.disposals.delete'))
+                                    <form method="POST" action="{{ route('fixed_assets.disposals.destroy', $disposal) }}" class="inline" onsubmit="return confirm('Delete this disposal?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-danger" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             @endif
 

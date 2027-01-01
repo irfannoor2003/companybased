@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Account;
+use App\Models\SalesInvoice;
 use App\Models\TaxRate;
 use App\Services\Accounting\TaxCalculator;
 use App\Support\DiscountLimit;
@@ -172,6 +173,33 @@ class TaxRateDocumentWiringTest extends TestCase
      * The guard must not fire for a user who cannot see tax rates at all, or
      * nobody could raise a document until the catalogue was filled in.
      */
+    /**
+     * A line the user marked as a custom percentage has no catalogue rate to
+     * match. It must not block the document, while ordinary lines are still
+     * checked.
+     */
+    public function test_a_line_marked_custom_is_not_checked_against_the_catalogue(): void
+    {
+        $this->rate(['rate' => '17.0000']);
+
+        $controller = new class extends \App\Http\Controllers\Controller
+        {
+            use DiscountLimit;
+        };
+
+        $this->actingAs($this->userForRole('Admin'));
+
+        // The matching line and the custom line both go through untouched.
+        $controller->validateTaxRates([
+            ['tax_percent' => 17],
+            ['tax_percent' => 13, 'tax_custom' => 1],
+        ], 'sales', '2026-06-01');
+
+        // Without the flag, the same 13% is still refused.
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $controller->validateTaxRates([['tax_percent' => 13]], 'sales', '2026-06-01');
+    }
+
     public function test_validation_is_skipped_without_the_tax_permission(): void
     {
         $this->rate(['rate' => '17.0000']);
@@ -193,6 +221,104 @@ class TaxRateDocumentWiringTest extends TestCase
         $controller->validateTaxRates([['tax_percent' => 5]], 'sales', '2026-06-01');
 
         $this->assertTrue(true, 'validation ran for a user without the permission');
+    }
+
+    /**
+     * An invoice issued with no tax is a real choice (exempt customer,
+     * non-taxable sale). The form states it, and the guard respects it.
+     */
+    public function test_no_tax_is_allowed_when_the_document_says_so(): void
+    {
+        $this->rate(['rate' => '17.0000']);
+
+        $this->actingAs($this->userForRole('Admin'));
+
+        // Must not throw: the form explicitly chose "No tax".
+        $this->hintController()->validateTaxRates([['tax_percent' => 0]], 'sales', '2026-06-01', true);
+
+        $this->assertTrue(true, 'a deliberate no-tax document was refused');
+    }
+
+    /**
+     * A zero line is "no tax": it needs no flag and no rate.
+     */
+    public function test_zero_tax_passes_without_the_flag(): void
+    {
+        $this->rate(['rate' => '17.0000']);
+
+        $this->actingAs($this->userForRole('Admin'));
+
+        $this->hintController()->validateTaxRates([['tax_percent' => 0]], 'sales', '2026-06-01');
+
+        $this->assertTrue(true, 'a zero line was refused');
+    }
+
+    /**
+     * End to end: the form's "No tax" choice lets a 0% invoice save even when a
+     * rate is configured, and the stored tax is zero.
+     */
+    public function test_an_invoice_without_tax_saves_with_zero_tax(): void
+    {
+        $this->rate(['rate' => '17.0000']);
+
+        $this->actingAs($this->userForRole('Admin'))
+            ->from('/sales/invoices/create')
+            ->post('/sales/invoices', [
+                'customer_id' => $this->customer()->id,
+                'issue_date' => '2026-06-01',
+                'status' => 'draft',
+                'items' => [
+                    ['description' => 'Consulting', 'qty' => '1', 'unit_price' => '100.00', 'tax_percent' => '0'],
+                ],
+                'no_tax' => '1',
+            ])
+            ->assertRedirect('/sales/invoices');
+
+        $invoice = SalesInvoice::query()->latest('id')->firstOrFail();
+
+        $this->assertSame('100.00', (string) $invoice->subtotal);
+        $this->assertSame('0.00', (string) $invoice->tax_amount);
+        $this->assertSame('100.00', (string) $invoice->total);
+    }
+
+    /**
+     * Zero is a valid per-line choice: "No tax" on one line while another
+     * charges tax is a normal mixed invoice.
+     */
+    public function test_a_zero_line_is_no_tax_even_when_a_rate_is_configured(): void
+    {
+        $this->rate(['rate' => '17.0000']);
+
+        $this->assertSame(
+            [],
+            app(TaxCalculator::class)->validatePercents(['0', '17'], 'sales', '2026-06-01'),
+            'a line with no tax was refused while another line charged the configured rate',
+        );
+    }
+
+    /**
+     * End to end: a 0% line saves with zero tax, with no special flag.
+     */
+    public function test_an_invoice_with_a_zero_tax_line_saves(): void
+    {
+        $this->rate(['rate' => '17.0000']);
+
+        $this->actingAs($this->userForRole('Admin'))
+            ->from('/sales/invoices/create')
+            ->post('/sales/invoices', [
+                'customer_id' => $this->customer()->id,
+                'issue_date' => '2026-06-01',
+                'status' => 'draft',
+                'items' => [
+                    ['description' => 'Consulting', 'qty' => '1', 'unit_price' => '100.00', 'tax_percent' => '0'],
+                ],
+            ])
+            ->assertRedirect('/sales/invoices');
+
+        $invoice = SalesInvoice::query()->latest('id')->firstOrFail();
+
+        $this->assertSame('0.00', (string) $invoice->tax_amount);
+        $this->assertSame('100.00', (string) $invoice->total);
     }
 
     /**

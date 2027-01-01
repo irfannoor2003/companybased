@@ -51,7 +51,8 @@
             @if ($dividends->isEmpty())
                 <x-empty-state icon="document" title="No dividends" description="Record dividend income to track it." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -92,6 +93,39 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($dividends as $dividend)
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs text-ink-soft">{{ $dividend->dividend_date?->format('Y-m-d') }}</span>
+                                <span class="ml-auto font-medium text-success">{{ money($dividend->amount, $dividend->currency) }}</span>
+                            </div>
+                            <p class="mt-1 text-sm text-ink-soft break-words">
+                                <span class="font-mono text-xs text-ink-faint">{{ $dividend->investment?->code }}</span>
+                                {{ $dividend->investment?->name }}
+                            </p>
+                            <p class="mt-1 text-xs text-ink-faint">{{ $dividend->currency ?: '—' }}</p>
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                @if (auth()->user()->can('investments.dividends.edit'))
+                                    <a href="{{ route('investments.dividends.edit', $dividend) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                        <x-icon name="edit" class="size-4" />
+                                    </a>
+                                @endif
+                                @if (auth()->user()->can('investments.dividends.delete'))
+                                    <form method="POST" action="{{ route('investments.dividends.destroy', $dividend) }}" class="inline" onsubmit="return confirm('Delete this dividend?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-danger" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             @endif
 

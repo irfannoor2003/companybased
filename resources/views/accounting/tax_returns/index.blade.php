@@ -54,7 +54,8 @@
             @if ($returns->isEmpty())
                 <x-empty-state icon="tax" title="No tax returns" description="Create a return for the period to track filings and payments." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -106,6 +107,56 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($returns as $return)
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <a href="{{ route('accounting.tax_returns.show', $return) }}" class="font-mono text-xs font-medium text-primary-ink break-words hover:underline">{{ $return->number }}</a>
+                                <span class="ml-auto"><x-accounting.status-badge :status="$return->status" /></span>
+                            </div>
+                            <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Type</dt>
+                                    <dd class="text-ink-soft">{{ ucfirst($return->tax_type) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Period</dt>
+                                    <dd class="text-ink-soft break-words">{{ $return->period_label }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Taxable</dt>
+                                    <dd class="text-ink">{{ money($return->taxable_amount, $return->currency) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Due</dt>
+                                    <dd class="font-medium text-ink">{{ money($return->tax_due, $return->currency) }}</dd>
+                                </div>
+                            </dl>
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                <a href="{{ route('accounting.tax_returns.show', $return) }}" class="btn-ghost btn-icon btn-sm" title="View">
+                                    <x-icon name="eye" class="size-4" />
+                                </a>
+                                @can('accounting.tax_returns.edit')
+                                    <a href="{{ route('accounting.tax_returns.edit', $return) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                        <x-icon name="edit" class="size-4" />
+                                    </a>
+                                @endcan
+                                @can('accounting.tax_returns.delete')
+                                    <form method="POST" action="{{ route('accounting.tax_returns.destroy', $return) }}"
+                                        onsubmit="return confirm('Delete tax return {{ $return->number }}?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                @endcan
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             @endif
 

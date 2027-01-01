@@ -11,6 +11,7 @@ use App\Models\SalesInvoice;
 use App\Models\SalesOrder;
 use App\Models\SalesPayment;
 use App\Models\SalesStatusEvent;
+use App\Models\Supplier;
 use App\Services\Accounting\LedgerPosting;
 use App\Services\InvoicePaymentService;
 use App\Services\NotificationService;
@@ -39,7 +40,7 @@ class InvoiceController extends Controller
     public function index(Request $request): View
     {
         $invoices = SalesInvoice::query()
-            ->with(['customer'])
+            ->with(['customer', 'supplier'])
             ->when($request->filled('search'), fn ($q) => $q->where('number', 'like', "%{$request->search}%"))
             ->when($request->filled('customer'), fn ($q) => $q->where('customer_id', $request->customer))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
@@ -65,6 +66,9 @@ class InvoiceController extends Controller
         // What the tax engine expects on this document's date.
         $taxHint = $this->taxRateHint('sales', now()->toDateString());
 
+        // Vendors share the bill-to selector with customers.
+        $suppliers = Supplier::query()->where('is_active', true)->orderBy('company_name')->get();
+
         if ($request->filled('order')) {
             $fromOrder = SalesOrder::query()
                 ->with(['items', 'invoices.items'])
@@ -84,7 +88,7 @@ class InvoiceController extends Controller
         }
 
         return view('sales.invoices.create', compact(
-            'customers', 'products', 'fromOrder', 'fromOrderLines',
+            'customers', 'suppliers', 'products', 'fromOrder', 'fromOrderLines',
             'orderFullyInvoiced', 'maxDiscount', 'taxHint',
         ));
     }
@@ -93,7 +97,7 @@ class InvoiceController extends Controller
     {
         $data = $this->validateData($request);
         $this->validateDiscountLimits($request->input('items', []), $data['currency'] ?? null);
-        $this->validateTaxRates($request->input('items', []), 'sales', $data['issue_date'] ?? null);
+        $this->validateTaxRates($request->input('items', []), 'sales', $data['issue_date'] ?? null, $request->boolean('no_tax'));
 
         /**
          * Refuse an invoice that would exceed what the order is worth.
@@ -114,11 +118,14 @@ class InvoiceController extends Controller
             }
         }
 
+        $party = $this->partyColumns($data);
+
         $invoice = SalesInvoice::create([
             'number' => next_document_number('invoice', 'INV'),
             'reference_number' => DocumentReference::fromRequest($data['reference_number'] ?? null),
             'order_id' => $data['order_id'] ?? null,
-            'customer_id' => $data['customer_id'],
+            'customer_id' => $party['customer_id'],
+            'supplier_id' => $party['supplier_id'],
             'issue_date' => $data['issue_date'],
             'due_date' => $data['due_date'] ?? null,
             'status' => $data['status'],
@@ -141,7 +148,7 @@ class InvoiceController extends Controller
         app(NotificationService::class)->notifyStaff(
             'sales.invoices.view',
             'Sales invoice issued',
-            'Invoice '.$invoice->number.' for '.money($invoice->total, $invoice->currency).' was issued to '.($invoice->customer?->company_name ?? 'a customer').'.',
+            'Invoice '.$invoice->number.' for '.money($invoice->total, $invoice->currency).' was issued to '.($invoice->party?->company_name ?? 'a customer').'.',
             'info',
             route('sales.invoices.show', $invoice),
             auth()->id(),
@@ -163,13 +170,14 @@ class InvoiceController extends Controller
 
     public function edit(SalesInvoice $invoice): View
     {
-        $invoice->load(['customer', 'items.product', 'payments.bankAccount', 'statusEvents.user', 'creditNotes']);
+        $invoice->load(['customer', 'supplier', 'items.product', 'payments.bankAccount', 'statusEvents.user', 'creditNotes']);
         $customers = SalesCustomer::query()->orderBy('company_name')->get();
+        $suppliers = Supplier::query()->where('is_active', true)->orderBy('company_name')->get();
         $products = Product::query()->where('is_active', true)->orderBy('name')->get();
         $maxDiscount = $this->getMaxDiscountForUser();
         $bankAccounts = BankAccount::query()->active()->orderBy('name')->get();
 
-        return view('sales.invoices.edit', compact('invoice', 'customers', 'products', 'maxDiscount', 'bankAccounts'));
+        return view('sales.invoices.edit', compact('invoice', 'customers', 'suppliers', 'products', 'maxDiscount', 'bankAccounts'));
     }
 
     public function show(SalesInvoice $invoice): View
@@ -197,7 +205,7 @@ class InvoiceController extends Controller
 
     public function sendEmail(Request $request, SalesInvoice $invoice): RedirectResponse
     {
-        $invoice->loadMissing('customer');
+        $invoice->loadMissing(['customer', 'supplier']);
 
         $data = $request->validate([
             'recipient_email' => ['required', 'email', 'max:255'],
@@ -242,7 +250,9 @@ class InvoiceController extends Controller
     {
         $data = $this->validateData($request, $invoice->id);
         $this->validateDiscountLimits($request->input('items', []), $data['currency'] ?? null);
-        $this->validateTaxRates($request->input('items', []), 'sales', $data['issue_date'] ?? null);
+        $this->validateTaxRates($request->input('items', []), 'sales', $data['issue_date'] ?? null, $request->boolean('no_tax'));
+
+        $party = $this->partyColumns($data);
 
         $totals = DocumentItems::sync($invoice, $request->input('items', []));
 
@@ -263,11 +273,12 @@ class InvoiceController extends Controller
                 ]]);
         }
 
-        DB::transaction(function () use ($invoice, $data, $totals) {
+        DB::transaction(function () use ($invoice, $data, $totals, $party) {
             $invoice->update([
                 'reference_number' => DocumentReference::fromRequest($data['reference_number'] ?? null),
                 'order_id' => $data['order_id'] ?? null,
-                'customer_id' => $data['customer_id'],
+                'customer_id' => $party['customer_id'],
+                'supplier_id' => $party['supplier_id'],
                 'issue_date' => $data['issue_date'],
                 'due_date' => $data['due_date'] ?? null,
                 'status' => $data['status'],
@@ -360,7 +371,7 @@ class InvoiceController extends Controller
 
                 $locked = $service->lockAndGuard(
                     SalesInvoice::query()->lockForUpdate()->findOrFail($invoice->id),
-                    (int) $invoice->customer_id,
+                    $service->ownerId($invoice),
                     $invoice->currency,
                     (float) $data['amount'],
                     null,
@@ -378,6 +389,7 @@ class InvoiceController extends Controller
                         'number' => next_document_number('sales_payment', 'RC', SalesPayment::class),
                         'invoice_id' => $invoiceId,
                         'customer_id' => $locked->customer_id,
+                        'supplier_id' => $locked->supplier_id,
                         'bank_account_id' => $data['bank_account_id'] ?? null,
                         'amount' => $value,
                         'payment_date' => $data['payment_date'],
@@ -406,7 +418,9 @@ class InvoiceController extends Controller
                 }
 
                 if ($split['surplus'] > 0.0) {
-                    $receipt(null, $split['surplus'], 'Surplus held as customer credit');
+                    $receipt(null, $split['surplus'], $locked->customer_id
+                        ? 'Surplus held as customer credit'
+                        : 'Surplus recorded against the vendor');
                 }
 
                 return $split['surplus'];
@@ -419,7 +433,7 @@ class InvoiceController extends Controller
         app(NotificationService::class)->notifyStaff(
             'sales.invoices.view',
             'Payment received',
-            money($data['amount'], $invoice->currency).' was received against invoice '.$invoice->number.' from '.($invoice->customer?->company_name ?? 'a customer').'.',
+            money($data['amount'], $invoice->currency).' was received against invoice '.$invoice->number.' from '.($invoice->party?->company_name ?? 'a customer').'.',
             'success',
             route('sales.invoices.show', $invoice),
             auth()->id(),
@@ -428,7 +442,9 @@ class InvoiceController extends Controller
         $message = 'Payment of '.money($data['amount'], $invoice->currency).' recorded.';
 
         if ($surplus > 0.0) {
-            $message .= ' '.money($surplus, $invoice->currency).' was held as customer credit and will be deducted from the next invoice.';
+            $message .= $invoice->customer_id
+                ? ' '.money($surplus, $invoice->currency).' was held as customer credit and will be deducted from the next invoice.'
+                : ' '.money($surplus, $invoice->currency).' was recorded against the vendor.';
         }
 
         return back()->with('toasts', [['type' => 'success', 'message' => $message]]);
@@ -450,7 +466,20 @@ class InvoiceController extends Controller
         return $request->validate([
             'reference_number' => DocumentReference::rules('sales_invoices', $ignoreId),
             'order_id' => ['nullable', 'integer', Rule::exists('sales_orders', 'id')],
-            'customer_id' => ['required', 'integer', Rule::exists('sales_customers', 'id')],
+            // The bill-to party is a customer or a vendor. Old forms post only
+            // customer_id, so the pair is validated by "exactly one is filled"
+            // rather than by a party_type field that older clients never send.
+            'party_type' => ['nullable', Rule::in(['customer', 'vendor'])],
+            'customer_id' => [
+                'nullable', 'integer',
+                Rule::requiredIf(fn () => ! $request->filled('supplier_id')),
+                Rule::exists('sales_customers', 'id'),
+            ],
+            'supplier_id' => [
+                'nullable', 'integer',
+                Rule::requiredIf(fn () => ! $request->filled('customer_id')),
+                Rule::exists('suppliers', 'id'),
+            ],
             'issue_date' => ['required', 'date'],
             'due_date' => ['nullable', 'date'],
             'status' => ['required', Rule::in(SalesInvoice::statusOptions())],
@@ -458,5 +487,21 @@ class InvoiceController extends Controller
             'notes' => ['nullable', 'string', 'max:5000'],
             'items' => ['required', 'array', 'min:1'],
         ]);
+    }
+
+    /**
+     * Exactly one party column is set: the customer or the vendor chosen on
+     * the form. party_type decides when both selects submitted a value.
+     *
+     * @return array{customer_id: int|null, supplier_id: int|null}
+     */
+    private function partyColumns(array $data): array
+    {
+        $vendor = ($data['party_type'] ?? null) === 'vendor'
+            || (empty($data['customer_id']) && ! empty($data['supplier_id']));
+
+        return $vendor
+            ? ['customer_id' => null, 'supplier_id' => $data['supplier_id'] ?? null]
+            : ['customer_id' => $data['customer_id'] ?? null, 'supplier_id' => null];
     }
 }

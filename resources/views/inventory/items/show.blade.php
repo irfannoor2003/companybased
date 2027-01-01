@@ -1,6 +1,6 @@
 <x-app-layout :pageTitle="'Item — '.$item->product?->name">
     <x-slot name="header">
-        <x-page-header title="{{ $item->product?->name }}" description="{{ $item->product?->sku ?: 'No SKU' }} · {{ $item->product?->unit }}"
+        <x-page-header :title="$item->product?->name" :description="($item->product?->sku ?: 'No SKU').' · '.$item->product?->unit"
             icon="package">
             <x-slot name="actions">
                 <x-button href="{{ route('inventory.items.index') }}" variant="secondary" icon="arrow-left">Back</x-button>
@@ -66,7 +66,8 @@
                         <x-empty-state icon="inventory" title="No movements yet" description="Stock adjustments, transfers, write-offs and production will appear here." />
                     </div>
                 @else
-                    <div class="table-wrap !border-0 !rounded-none">
+                    {{-- Desktop: full table layout. Hidden on mobile. --}}
+                    <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                         <table class="table-base">
                             <thead>
                                 <tr>
@@ -104,6 +105,34 @@
                                 @endforeach
                             </tbody>
                         </table>
+                    </div>
+
+                    {{-- Mobile: table hidden; separate div cards instead. --}}
+                    <div class="sm:hidden divide-y divide-line">
+                        @foreach ($item->movements->reverse() as $movement)
+                            <div class="p-4">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs text-ink-soft">{{ $movement->created_at->format('M j, Y H:i') }}</span>
+                                    @if ((float) $movement->quantity_change > 0)
+                                        <span class="ml-auto font-medium text-emerald-600 dark:text-emerald-400">+{{ number_format((float) $movement->quantity_change, 3) }}</span>
+                                    @else
+                                        <span class="ml-auto font-medium text-rose-500 dark:text-rose-400">{{ number_format((float) $movement->quantity_change, 3) }}</span>
+                                    @endif
+                                </div>
+                                <p class="mt-1 text-sm text-ink-soft break-words">{{ $movement->warehouse?->name }}</p>
+                                <p class="text-xs text-ink-soft break-words">{{ \Illuminate\Support\Str::of($movement->movement_type)->replace('_', ' ')->headline() }}</p>
+                                <p class="mt-1 text-xs text-ink-soft break-words">
+                                    @if ($movement->reference_type)
+                                        {{ class_basename($movement->reference_type) }} #{{ $movement->reference_id }}
+                                    @else
+                                        —
+                                    @endif
+                                    @if ($movement->note)
+                                        <span class="block text-ink-faint">{{ $movement->note }}</span>
+                                    @endif
+                                </p>
+                            </div>
+                        @endforeach
                     </div>
                 @endif
             </x-card>

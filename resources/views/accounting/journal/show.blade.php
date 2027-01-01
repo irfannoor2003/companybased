@@ -51,7 +51,8 @@
         </x-card>
 
         <x-card title="Lines" :padding="false" class="lg:col-span-2">
-            <div class="table-wrap !border-0 !rounded-none">
+            {{-- Desktop: full table layout. Hidden on mobile. --}}
+            <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                 <table class="table-base">
                     <thead>
                         <tr>
@@ -82,6 +83,31 @@
                         </tr>
                     </tfoot>
                 </table>
+            </div>
+
+            {{-- Mobile: table hidden; separate div cards instead. --}}
+            <div class="sm:hidden divide-y divide-line">
+                @foreach ($entry->items as $item)
+                    <div class="p-4">
+                        <p class="font-medium text-ink break-words">{{ $item->account?->name }}</p>
+                        <p class="font-mono text-xs text-ink-faint">{{ $item->account?->code }}</p>
+                        <p class="mt-1 text-xs text-ink-soft break-words">{{ $item->memo ?: '—' }}</p>
+                        <dl class="mt-2 grid grid-cols-2 gap-2 text-sm">
+                            <div>
+                                <dt class="text-xs text-ink-faint">Debit</dt>
+                                <dd class="text-ink">{{ $item->debit > 0 ? money($item->debit) : '—' }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Credit</dt>
+                                <dd class="text-ink">{{ $item->credit > 0 ? money($item->credit) : '—' }}</dd>
+                            </div>
+                        </dl>
+                    </div>
+                @endforeach
+                <div class="flex items-center justify-between bg-surface-muted/50 px-4 py-3 text-sm">
+                    <span class="font-semibold text-ink">Totals</span>
+                    <span class="font-semibold text-ink">{{ money($entry->totalDebits()) }} / {{ money($entry->totalCredits()) }}</span>
+                </div>
             </div>
         </x-card>
     </div>

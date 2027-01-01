@@ -40,7 +40,8 @@
             @if ($rows->isEmpty())
                 <x-empty-state icon="report" title="No activity" description="Select filters to generate a statement." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -80,6 +81,45 @@
                             </tr>
                         </tfoot>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($rows as $row)
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs text-ink-soft">{{ $row['date']->format('Y-m-d') }}</span>
+                                <x-badge :color="$row['type'] === 'contribution' ? 'success' : 'danger'">
+                                    {{ $row['type'] === 'contribution' ? 'Contribution' : 'Drawing' }}
+                                </x-badge>
+                                <span class="ml-auto font-medium {{ $row['amount'] >= 0 ? 'text-success' : 'text-danger' }}">
+                                    {{ $row['amount'] >= 0 ? '+' : '−' }}{{ money(abs($row['amount'])) }}
+                                </span>
+                            </div>
+                            <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Reference</dt>
+                                    <dd class="font-mono text-ink break-words">{{ $row['reference'] }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Owner</dt>
+                                    <dd class="text-ink-soft break-words">{{ $row['party'] }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Method</dt>
+                                    <dd class="text-ink-faint">{{ $row['method'] ? ucfirst(str_replace('_', ' ', $row['method'])) : '—' }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Balance</dt>
+                                    <dd class="font-medium text-ink">{{ money($row['balance']) }}</dd>
+                                </div>
+                            </dl>
+                        </div>
+                    @endforeach
+                    <div class="p-4 flex items-center justify-between">
+                        <span class="font-semibold text-ink">Closing balance</span>
+                        <span class="font-semibold {{ $totals['equity'] >= 0 ? 'text-success' : 'text-danger' }}">{{ money($totals['equity']) }}</span>
+                    </div>
                 </div>
             @endif
         </x-card>

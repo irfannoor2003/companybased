@@ -53,7 +53,8 @@
             @if ($transactions->isEmpty())
                 <x-empty-state icon="money" title="No transactions" description="Record a buy or sell to get started." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -102,6 +103,56 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($transactions as $transaction)
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs text-ink-soft">{{ $transaction->transaction_date?->format('Y-m-d') }}</span>
+                                <x-badge :color="$transaction->type === 'buy' ? 'success' : 'danger'" class="ml-auto">{{ ucfirst($transaction->type) }}</x-badge>
+                            </div>
+                            <p class="mt-1 text-sm text-ink-soft break-words">
+                                <span class="font-mono text-xs text-ink-faint">{{ $transaction->investment?->code }}</span>
+                                {{ $transaction->investment?->name }}
+                            </p>
+                            <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Quantity</dt>
+                                    <dd class="text-ink-soft">{{ number_format((float) $transaction->quantity, 2) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Unit price</dt>
+                                    <dd class="text-ink-soft">{{ money($transaction->unit_price, $transaction->investment?->currency) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Fees</dt>
+                                    <dd class="text-ink-faint">{{ money($transaction->fees, $transaction->investment?->currency) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Total</dt>
+                                    <dd class="font-medium text-ink">{{ money($transaction->total, $transaction->investment?->currency) }}</dd>
+                                </div>
+                            </dl>
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                @if (auth()->user()->can('investments.transactions.edit'))
+                                    <a href="{{ route('investments.transactions.edit', $transaction) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                        <x-icon name="edit" class="size-4" />
+                                    </a>
+                                @endif
+                                @if (auth()->user()->can('investments.transactions.delete'))
+                                    <form method="POST" action="{{ route('investments.transactions.destroy', $transaction) }}" class="inline" onsubmit="return confirm('Delete this transaction?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-danger" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             @endif
 

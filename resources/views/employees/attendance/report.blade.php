@@ -69,7 +69,8 @@
             @if ($summary->isEmpty())
                 <x-empty-state icon="reports" title="No data" description="No employees match the selected filters for this period." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -112,6 +113,46 @@
                             </tr>
                         </tfoot>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($summary as $row)
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <p class="min-w-0 flex-1 font-medium text-ink break-words">{{ $row['name'] }}</p>
+                                <span class="font-medium text-ink">{{ money($row['deductions']) }}</span>
+                            </div>
+                            <p class="font-mono text-xs text-ink-faint">{{ $row['code'] }}</p>
+                            <p class="text-xs text-ink-soft break-words">{{ $row['department'] ?: '—' }}</p>
+                            <dl class="mt-2 grid grid-cols-5 gap-1 text-center text-sm">
+                                <div>
+                                    <dt class="text-[10px] text-ink-faint">Present</dt>
+                                    <dd class="text-ink">{{ $row['present'] }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-[10px] text-ink-faint">Late</dt>
+                                    <dd class="text-ink-soft">{{ $row['late'] }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-[10px] text-ink-faint">Short</dt>
+                                    <dd class="text-ink-soft">{{ $row['short_leave'] }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-[10px] text-ink-faint">Half</dt>
+                                    <dd class="text-ink-soft">{{ $row['half_day'] }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-[10px] text-ink-faint">Absent</dt>
+                                    <dd class="text-ink-soft">{{ $row['absent'] }}</dd>
+                                </div>
+                            </dl>
+                        </div>
+                    @endforeach
+                    <div class="flex items-center justify-between bg-surface-muted/50 px-4 py-3 text-sm">
+                        <span class="font-semibold text-ink">Totals</span>
+                        <span class="font-semibold text-ink">{{ money($totals['deductions']) }}</span>
+                    </div>
                 </div>
             @endif
         </x-card>

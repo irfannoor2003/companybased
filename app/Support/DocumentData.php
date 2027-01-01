@@ -112,7 +112,9 @@ class DocumentData
             return [];
         }
 
-        $partner = $def['kind'] === 'supplier' ? $document->supplier : $document->customer;
+        $partner = $def['kind'] === 'supplier'
+            ? ($document->supplier ?? $document->customer)
+            : ($document->customer ?? $document->supplier);
         $currency = self::currencyFor($document);
         $receipt = self::receiptFor($document, $def);
 

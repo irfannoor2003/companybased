@@ -75,7 +75,7 @@ class QuoteController extends Controller
         ]);
 
         $this->validateDiscountLimits($request->input('items', []), $data['currency'] ?? null);
-        $this->validateTaxRates($request->input('items', []), 'sales', $data['issue_date'] ?? null);
+        $this->validateTaxRates($request->input('items', []), 'sales', $data['issue_date'] ?? null, $request->boolean('no_tax'));
 
         $quote = SalesQuote::create([
             'number' => next_document_number('quote', 'Q'),
@@ -169,7 +169,7 @@ class QuoteController extends Controller
         ]);
 
         $this->validateDiscountLimits($request->input('items', []), $data['currency'] ?? null);
-        $this->validateTaxRates($request->input('items', []), 'sales', $data['issue_date'] ?? null);
+        $this->validateTaxRates($request->input('items', []), 'sales', $data['issue_date'] ?? null, $request->boolean('no_tax'));
 
         $quote->update([
             'reference_number' => DocumentReference::fromRequest($data['reference_number'] ?? null),

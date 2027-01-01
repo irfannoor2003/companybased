@@ -47,6 +47,46 @@
 
                 <x-input name="supplier" label="Supplier" placeholder="Where it was purchased from" value="{{ old('supplier') }}" :error="$errors->first('supplier')" />
 
+                <div class="space-y-4 rounded-lg border border-line p-4" x-data="{ payMode: '{{ old('payment_mode', 'none') }}' }">
+                    <div>
+                        <span class="field-label">How is it paid for?</span>
+                        <div class="mt-2 flex flex-wrap gap-x-6 gap-y-2">
+                            <label class="flex items-center gap-2 text-sm text-ink">
+                                <input type="radio" name="payment_mode" value="none" x-model="payMode" @checked(old('payment_mode', 'none') === 'none')>
+                                Not tracked
+                            </label>
+                            <label class="flex items-center gap-2 text-sm text-ink">
+                                <input type="radio" name="payment_mode" value="full" x-model="payMode" @checked(old('payment_mode') === 'full')>
+                                Paid in full
+                            </label>
+                            <label class="flex items-center gap-2 text-sm text-ink">
+                                <input type="radio" name="payment_mode" value="installment" x-model="payMode" @checked(old('payment_mode') === 'installment')>
+                                Installments
+                            </label>
+                        </div>
+                        <p class="mt-1 text-xs text-ink-faint">
+                            Paid amounts leave the chosen account as a withdrawal, like any other payment.
+                        </p>
+                    </div>
+
+                    <div x-show="payMode !== 'none'" x-cloak class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <x-select name="bank_account_id" label="Pay from (bank or cash account)" :error="$errors->first('bank_account_id')">
+                            <option value="">Choose an account…</option>
+                            @foreach ($bankAccounts as $account)
+                                <option value="{{ $account->id }}" @selected(old('bank_account_id') == $account->id)>
+                                    {{ $account->name }}{{ $account->account_type === 'cash' ? ' (cash)' : '' }}
+                                </option>
+                            @endforeach
+                        </x-select>
+                    </div>
+
+                    <div x-show="payMode === 'installment'" x-cloak class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                        <x-input name="down_payment" label="Down payment" type="number" step="0.01" min="0" value="{{ old('down_payment', 0) }}" :error="$errors->first('down_payment')" />
+                        <x-input name="installment_count" label="Installments" type="number" min="1" max="120" placeholder="e.g. 12" value="{{ old('installment_count') }}" hint="Equal rows covering the rest." :error="$errors->first('installment_count')" />
+                        <x-input name="first_due_date" label="First installment due" type="date" value="{{ old('first_due_date') }}" :error="$errors->first('first_due_date')" />
+                    </div>
+                </div>
+
                 <x-textarea name="notes" label="Notes">{{ old('notes') }}</x-textarea>
 
                 <div class="flex items-center gap-2 pt-1">

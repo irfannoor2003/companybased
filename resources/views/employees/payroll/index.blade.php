@@ -37,7 +37,8 @@
             @if ($runs->isEmpty())
                 <x-empty-state icon="document" title="No payroll runs" description="Create a payroll run to generate payslips." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -72,6 +73,38 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($runs as $run)
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <a href="{{ route('employees.payroll.show', $run) }}" class="font-mono font-medium text-ink break-words hover:text-primary-ink">{{ $run->number }}</a>
+                                <span class="ml-auto"><x-employees.status-badge :status="$run->status" /></span>
+                            </div>
+                            <p class="mt-1 text-sm text-ink-soft">{{ $run->period_start->format('M d') }} – {{ $run->period_end->format('M d, Y') }}</p>
+                            <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Payslips</dt>
+                                    <dd class="text-ink-soft">{{ $run->payslips_count }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Gross</dt>
+                                    <dd class="text-ink">{{ money($run->total_gross, $run->currency) }}</dd>
+                                </div>
+                                <div class="col-span-2">
+                                    <dt class="text-xs text-ink-faint">Net</dt>
+                                    <dd class="font-medium text-ink">{{ money($run->total_net, $run->currency) }}</dd>
+                                </div>
+                            </dl>
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                <a href="{{ route('employees.payroll.show', $run) }}" class="btn-ghost btn-icon btn-sm" title="View">
+                                    <x-icon name="eye" class="size-4" />
+                                </a>
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             @endif
 

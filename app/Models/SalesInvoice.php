@@ -17,7 +17,7 @@ class SalesInvoice extends Model
     protected $table = 'sales_invoices';
 
     protected $fillable = [
-        'number', 'number', 'reference_number', 'order_id', 'customer_id', 'issue_date', 'due_date',
+        'number', 'number', 'reference_number', 'order_id', 'customer_id', 'supplier_id', 'issue_date', 'due_date',
         'status', 'template', 'currency', 'exchange_rate', 'subtotal', 'discount_amount', 'tax_amount', 'total',
         'paid_amount', 'credit_applied', 'credit_note_applied', 'withheld_amount', 'notes',
     ];
@@ -44,6 +44,31 @@ class SalesInvoice extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(SalesCustomer::class, 'customer_id');
+    }
+
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class, 'supplier_id');
+    }
+
+    /**
+     * The party this invoice is billed to, customer or vendor.
+     *
+     * Views read the same fields (company_name, email, address) from it, so a
+     * vendor invoice renders exactly like a customer one.
+     */
+    public function getPartyAttribute(): SalesCustomer|Supplier|null
+    {
+        return $this->customer ?? $this->supplier;
+    }
+
+    /**
+     * The number to show a human: the manual number when one was given,
+     * otherwise the system number.
+     */
+    public function displayNumber(): string
+    {
+        return $this->reference_number ?: $this->number;
     }
 
     public function order(): BelongsTo

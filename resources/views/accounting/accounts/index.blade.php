@@ -53,7 +53,8 @@
             @if ($accounts->isEmpty())
                 <x-empty-state icon="database" title="No accounts" description="Build your chart of accounts to start posting journals." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -107,6 +108,59 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($accounts as $account)
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono text-xs font-medium text-primary-ink">{{ $account->code }}</span>
+                                <span class="ml-auto"><x-accounting.status-badge :status="$account->is_active ? 'active' : 'inactive'" /></span>
+                            </div>
+                            <a href="{{ route('accounting.accounts.show', $account) }}" class="mt-1 block font-medium text-ink break-words hover:text-primary-ink">
+                                {{ $account->name }}
+                            </a>
+                            <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Type</dt>
+                                    <dd class="text-ink-soft">{{ \App\Models\Account::typeLabel($account->type) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Sub type</dt>
+                                    <dd class="text-ink-soft">{{ $account->sub_type ?: '—' }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Parent</dt>
+                                    <dd class="text-ink-soft">{{ $account->parent?->code ?: '—' }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Balance</dt>
+                                    <dd class="font-medium {{ $account->balance() < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-ink' }}">{{ money($account->balance()) }}</dd>
+                                </div>
+                            </dl>
+                            @if (auth()->user()->can('accounting.chart_of_accounts.edit'))
+                                <div class="mt-3 flex flex-wrap items-center gap-1">
+                                    <a href="{{ route('accounting.accounts.show', $account) }}" class="btn-ghost btn-icon btn-sm" title="View">
+                                        <x-icon name="eye" class="size-4" />
+                                    </a>
+                                    <a href="{{ route('accounting.accounts.edit', $account) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                        <x-icon name="edit" class="size-4" />
+                                    </a>
+                                    @if (auth()->user()->can('accounting.chart_of_accounts.delete'))
+                                        <form method="POST" action="{{ route('accounting.accounts.destroy', $account) }}"
+                                            onsubmit="return confirm('Delete account {{ $account->code }} {{ $account->name }}?');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                                <x-icon name="trash" class="size-4" />
+                                            </button>
+                                        </form>
+                                    @endif
+                                </div>
+                            @endif
+                        </div>
+                    @endforeach
                 </div>
             @endif
 

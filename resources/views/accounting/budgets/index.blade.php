@@ -43,7 +43,8 @@
             @if ($budgets->isEmpty())
                 <x-empty-state icon="chart" title="No budgets" description="Create a budget for a fiscal year to plan account targets." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -93,6 +94,52 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($budgets as $budget)
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <a href="{{ route('accounting.budgets.show', $budget) }}" class="font-medium text-ink break-words hover:text-primary-ink">{{ $budget->name }}</a>
+                                <span class="ml-auto"><x-accounting.status-badge :status="$budget->status" /></span>
+                            </div>
+                            <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Fiscal year</dt>
+                                    <dd class="text-ink-soft">{{ $budget->fiscal_year }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Items</dt>
+                                    <dd class="text-ink-soft">{{ $budget->items_count }}</dd>
+                                </div>
+                                <div class="col-span-2">
+                                    <dt class="text-xs text-ink-faint">Budgeted</dt>
+                                    <dd class="font-medium text-ink">{{ money($budget->totalBudgeted(), $budget->currency) }}</dd>
+                                </div>
+                            </dl>
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                <a href="{{ route('accounting.budgets.show', $budget) }}" class="btn-ghost btn-icon btn-sm" title="View">
+                                    <x-icon name="eye" class="size-4" />
+                                </a>
+                                @can('accounting.budgeting.edit')
+                                    <a href="{{ route('accounting.budgets.edit', $budget) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                        <x-icon name="edit" class="size-4" />
+                                    </a>
+                                @endcan
+                                @can('accounting.budgeting.delete')
+                                    <form method="POST" action="{{ route('accounting.budgets.destroy', $budget) }}"
+                                        onsubmit="return confirm('Delete budget &quot;{{ $budget->name }}&quot;?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                @endcan
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             @endif
 

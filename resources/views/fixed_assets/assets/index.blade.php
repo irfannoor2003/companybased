@@ -55,7 +55,8 @@
             @if ($assets->isEmpty())
                 <x-empty-state icon="assets" title="No assets" description="Add a fixed asset to build the register." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -111,6 +112,64 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($assets as $asset)
+                        @php
+                            $badgeColor = match ($asset->status) {
+                                'in_use' => 'success',
+                                'stored' => 'info',
+                                'disposed' => 'danger',
+                                default => 'neutral',
+                            };
+                        @endphp
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono font-medium text-ink">{{ $asset->asset_code }}</span>
+                                <span class="ml-auto"><x-badge :color="$badgeColor">{{ ucfirst(str_replace('_', ' ', $asset->status)) }}</x-badge></span>
+                            </div>
+                            <p class="mt-1 text-sm text-ink-soft break-words">{{ $asset->name }}</p>
+                            @if ($asset->serial_number)
+                                <p class="text-xs text-ink-faint break-words">{{ $asset->serial_number }}</p>
+                            @endif
+                            <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Category</dt>
+                                    <dd class="text-ink-faint break-words">{{ $asset->category ?: '—' }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Purchased</dt>
+                                    <dd class="text-ink-soft">{{ $asset->purchase_date?->format('Y-m-d') ?: '—' }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Cost</dt>
+                                    <dd class="text-ink-soft">{{ money($asset->purchase_cost) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Book value</dt>
+                                    <dd class="font-medium text-ink">{{ money($asset->bookValue()) }}</dd>
+                                </div>
+                            </dl>
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                @if (auth()->user()->can('fixed_assets.assets.edit'))
+                                    <a href="{{ route('fixed_assets.assets.edit', $asset) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                        <x-icon name="edit" class="size-4" />
+                                    </a>
+                                @endif
+                                @if (auth()->user()->can('fixed_assets.assets.delete'))
+                                    <form method="POST" action="{{ route('fixed_assets.assets.destroy', $asset) }}" class="inline" onsubmit="return confirm('Delete asset {{ $asset->asset_code }}?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-danger" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             @endif
 

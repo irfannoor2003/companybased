@@ -75,7 +75,8 @@
             @if ($records->isEmpty())
                 <x-empty-state icon="clock" title="No attendance records" description="No records match the selected date and filters." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -157,6 +158,79 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($records as $record)
+                        <div class="p-4" x-data="{ editing: false }">
+                            <div class="flex items-center gap-2">
+                                <p class="min-w-0 flex-1 font-medium text-ink break-words">{{ $record->employee?->fullName() ?: '—' }}</p>
+                                <x-employees.status-badge :status="$record->status ?? 'pending'" />
+                            </div>
+                            <p class="text-xs text-ink-soft break-words">{{ $record->employee?->department?->name ?: '—' }}</p>
+                            <dl class="mt-2 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">In</dt>
+                                    <dd class="text-ink-soft">{{ $record->check_in_at?->format('H:i') ?: '—' }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Out</dt>
+                                    <dd class="text-ink-soft">{{ $record->check_out_at?->format('H:i') ?: '—' }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Work</dt>
+                                    <dd class="text-ink-soft">{{ $record->work_minutes ? gmdate('H:i', $record->work_minutes * 60) : '—' }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Method</dt>
+                                    <dd>
+                                        @if ($record->method)
+                                            <x-employees.status-badge :status="$record->method" />
+                                        @else
+                                            <span class="text-ink-faint">—</span>
+                                        @endif
+                                    </dd>
+                                </div>
+                            </dl>
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                @if (auth()->user()->can('employees.attendance.edit'))
+                                    <button type="button" class="btn-ghost btn-icon btn-sm" title="Edit" @click="editing = !editing">
+                                        <x-icon name="tag" class="size-4" />
+                                    </button>
+                                @endif
+                                @if (auth()->user()->can('employees.attendance.delete'))
+                                    <form method="POST" action="{{ route('employees.attendance.destroy', $record) }}" onsubmit="return confirm('Delete this attendance record?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                            @if (auth()->user()->can('employees.attendance.edit'))
+                                <div x-show="editing" x-cloak class="mt-3 rounded-xl bg-surface-muted/40 p-3">
+                                    <form method="POST" action="{{ route('employees.attendance.update', $record) }}" class="space-y-3">
+                                        @csrf
+                                        @method('PATCH')
+                                        <x-input name="check_in_at" label="Check in" type="datetime-local" value="{{ $record->check_in_at?->format('Y-m-d\TH:i') }}" size="sm" />
+                                        <x-input name="check_out_at" label="Check out" type="datetime-local" value="{{ $record->check_out_at?->format('Y-m-d\TH:i') }}" size="sm" />
+                                        <x-select name="status" label="Status" size="sm">
+                                            @foreach (\App\Models\AttendanceRecord::statusOptions() as $status)
+                                                <option value="{{ $status }}" @selected(($record->status ?? 'pending') === $status)>{{ ucfirst(str_replace('_', ' ', $status)) }}</option>
+                                            @endforeach
+                                        </x-select>
+                                        <x-input name="notes" label="Notes" placeholder="Optional note" value="{{ $record->notes }}" size="sm" />
+                                        <div class="flex gap-2">
+                                            <x-button type="submit" size="sm" icon="save">Save</x-button>
+                                            <x-button type="button" variant="ghost" size="sm" @click="editing = false">Cancel</x-button>
+                                        </div>
+                                    </form>
+                                </div>
+                            @endif
+                        </div>
+                    @endforeach
                 </div>
             @endif
 

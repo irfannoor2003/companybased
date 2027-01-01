@@ -129,7 +129,8 @@
                 @if ($order->items->isEmpty())
                     <x-empty-state icon="zap" title="No components" description="No components are linked to this production order." />
                 @else
-                    <div class="table-wrap !border-0 !rounded-none">
+                    {{-- Desktop: full table layout. Hidden on mobile. --}}
+                    <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                         <table class="table-base">
                             <thead>
                                 <tr>
@@ -159,6 +160,36 @@
                                 @endforeach
                             </tbody>
                         </table>
+                    </div>
+
+                    {{-- Mobile: table hidden; separate div cards instead. --}}
+                    <div class="sm:hidden divide-y divide-line">
+                        @foreach ($order->items as $line)
+                            <div class="p-4">
+                                <p class="font-medium text-ink break-words">{{ $line->componentItem?->product?->name ?? '—' }}</p>
+                                <p class="font-mono text-xs text-ink-soft break-words">{{ $line->componentItem?->product?->sku ?? '—' }}</p>
+                                <dl class="mt-2 grid grid-cols-3 gap-2 text-sm">
+                                    <div>
+                                        <dt class="text-xs text-ink-faint">Required</dt>
+                                        <dd class="text-ink">{{ $line->quantity_required }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs text-ink-faint">Used</dt>
+                                        <dd class="text-ink">{{ $line->quantity_used }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs text-ink-faint">Scrapped</dt>
+                                        <dd>
+                                            @if ((float) ($line->quantity_scrapped ?? 0) > 0)
+                                                <span class="text-rose-600 dark:text-rose-400">{{ $line->quantity_scrapped }}</span>
+                                            @else
+                                                <span class="text-ink-faint">—</span>
+                                            @endif
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </div>
+                        @endforeach
                     </div>
                 @endif
             </x-card>
@@ -210,7 +241,8 @@
                     <x-empty-state icon="clock" title="No labour recorded"
                         description="Time worked on this order will appear here and be absorbed into work in progress." />
                 @else
-                    <div class="table-wrap !border-0 !rounded-none">
+                    {{-- Desktop: full table layout. Hidden on mobile. --}}
+                    <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                         <table class="table-base">
                             <thead>
                                 <tr>
@@ -235,6 +267,36 @@
                                 @endforeach
                             </tbody>
                         </table>
+                    </div>
+
+                    {{-- Mobile: table hidden; separate div cards instead. --}}
+                    <div class="sm:hidden divide-y divide-line">
+                        @foreach ($labour as $entry)
+                            <div class="p-4">
+                                <div class="flex items-center gap-2">
+                                    <p class="min-w-0 flex-1 font-medium text-ink break-words">{{ $entry->employee?->first_name }} {{ $entry->employee?->last_name }}</p>
+                                    <span class="text-xs text-ink-soft">{{ $entry->work_date?->format('Y-m-d') }}</span>
+                                </div>
+                                <dl class="mt-2 grid grid-cols-2 gap-2 text-sm">
+                                    <div>
+                                        <dt class="text-xs text-ink-faint">Minutes</dt>
+                                        <dd class="text-ink">{{ $entry->minutes }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs text-ink-faint">Rate</dt>
+                                        <dd class="text-ink-soft">{{ number_format((float) $entry->hourly_rate, 2) }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs text-ink-faint">Cost</dt>
+                                        <dd class="font-medium text-ink">{{ number_format((float) $entry->labour_cost, 2) }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs text-ink-faint">Absorbed</dt>
+                                        <dd class="text-ink-soft">{{ $entry->absorbed_at ? 'Yes' : 'No' }}</dd>
+                                    </div>
+                                </dl>
+                            </div>
+                        @endforeach
                     </div>
                 @endif
             </x-card>

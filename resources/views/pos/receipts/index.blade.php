@@ -39,7 +39,8 @@
             @if ($sales->isEmpty())
                 <x-empty-state icon="document" title="No receipts" description="Receipts appear here after a sale is completed." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -74,6 +75,47 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($sales as $sale)
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono font-medium text-ink break-words">{{ $sale->receipt_number }}</span>
+                                <span class="ml-auto font-semibold text-ink">{{ money($sale->total) }}</span>
+                            </div>
+                            <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Shift</dt>
+                                    <dd class="font-mono text-ink-soft">{{ $sale->shift_number ?? '—' }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Cashier</dt>
+                                    <dd class="text-ink-soft break-words">{{ $sale->shift?->opener?->name ?: '—' }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Items</dt>
+                                    <dd class="text-ink-soft">{{ $sale->items_count }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Subtotal</dt>
+                                    <dd class="text-ink-soft">{{ money($sale->subtotal) }}</dd>
+                                </div>
+                                <div class="col-span-2">
+                                    <dt class="text-xs text-ink-faint">Sold at</dt>
+                                    <dd class="text-ink-soft">{{ $sale->sold_at?->format('Y-m-d H:i') }}</dd>
+                                </div>
+                            </dl>
+                            @if (auth()->user()->can('pos.receipts.view'))
+                                <div class="mt-3 flex flex-wrap items-center gap-1">
+                                    <a href="{{ route('pos.receipts.show', $sale->receipt_number) }}" class="btn-ghost btn-icon btn-sm" title="View receipt">
+                                        <x-icon name="document" class="size-4" />
+                                    </a>
+                                </div>
+                            @endif
+                        </div>
+                    @endforeach
                 </div>
             @endif
 

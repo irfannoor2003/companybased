@@ -200,7 +200,7 @@ class PayrollServiceTest extends TestCase
         $run = $this->service()->generate($this->payrollRun());
         $payslip = $run->payslips->firstWhere('employee_id', $employee->id);
 
-        $this->assertSame(3, $payslip->days_absent, 'unrecorded working days are absences');
+        $this->assertEquals(3, (float) $payslip->days_absent, 'unrecorded working days are absences');
     }
 
     public function test_an_absence_costs_a_full_day_by_default(): void
@@ -211,8 +211,8 @@ class PayrollServiceTest extends TestCase
         $run = $this->service()->generate($this->payrollRun());
         $payslip = $run->payslips->firstWhere('employee_id', $employee->id);
 
-        // Gross 33000 over 5 days = 6600/day. One absence at 100% = 6600.
-        $this->assertEqualsWithDelta(6600.0, (float) $payslip->total_deductions, 0.01);
+        // Salary-sheet basis: basic 25000 over 30 days = 833.33/day. One absence at 100%.
+        $this->assertEqualsWithDelta(833.33, (float) $payslip->total_deductions, 0.01);
     }
 
     public function test_a_half_day_costs_half_a_days_deduction(): void
@@ -226,8 +226,8 @@ class PayrollServiceTest extends TestCase
         $payslip = $run->payslips->firstWhere('employee_id', $employee->id);
 
         $this->assertSame(1, $payslip->days_half_day);
-        // 33000 / 5 = 6600 per day, half of that is 3300.
-        $this->assertEqualsWithDelta(3300.0, (float) $payslip->total_deductions, 0.01);
+        // 25000 / 30 = 833.33 per day, half of that is 416.67.
+        $this->assertEqualsWithDelta(416.67, (float) $payslip->total_deductions, 0.01);
     }
 
     public function test_a_late_day_costs_the_configured_flat_amount(): void
@@ -264,9 +264,9 @@ class PayrollServiceTest extends TestCase
         $run = $this->service()->generate($this->payrollRun());
         $payslip = $run->payslips->firstWhere('employee_id', $employee->id);
 
-        // 6600/day at 50% = 3300.
+        // 833.33/day at 50% = 416.67.
         $this->assertSame(1, $payslip->days_late);
-        $this->assertEqualsWithDelta(3300.0, (float) $payslip->total_deductions, 0.01);
+        $this->assertEqualsWithDelta(416.67, (float) $payslip->total_deductions, 0.01);
     }
 
     public function test_short_leave_is_deducted_separately_from_lateness(): void
@@ -301,7 +301,7 @@ class PayrollServiceTest extends TestCase
         $payslip = $run->payslips->firstWhere('employee_id', $employee->id);
 
         // 5 weekdays in the period; Sat 12th and Sun 13th are not counted.
-        $this->assertSame(0, $payslip->days_absent);
+        $this->assertEquals(0, (float) $payslip->days_absent);
         $this->assertSame(5, $payslip->days_present);
     }
 

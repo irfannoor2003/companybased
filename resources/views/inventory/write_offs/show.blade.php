@@ -20,7 +20,8 @@
                 @if ($writeOff->items->isEmpty())
                     <x-empty-state icon="trash" title="No items" description="No items were recorded on this write-off." />
                 @else
-                    <div class="table-wrap !border-0 !rounded-none">
+                    {{-- Desktop: full table layout. Hidden on mobile. --}}
+                    <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                         <table class="table-base">
                             <thead>
                                 <tr>
@@ -41,6 +42,20 @@
                                 @endforeach
                             </tbody>
                         </table>
+                    </div>
+
+                    {{-- Mobile: table hidden; separate div cards instead. --}}
+                    <div class="sm:hidden divide-y divide-line">
+                        @foreach ($writeOff->items as $line)
+                            <div class="p-4">
+                                <div class="flex items-center gap-2">
+                                    <p class="min-w-0 flex-1 font-medium text-ink break-words">{{ $line->item?->product?->name ?? '—' }}</p>
+                                    <span class="text-ink">{{ $line->quantity }}</span>
+                                </div>
+                                <p class="mt-0.5 font-mono text-xs text-ink-soft break-words">{{ $line->item?->product?->sku ?? '—' }}</p>
+                                <p class="mt-1 text-xs text-ink-soft break-words">{{ $line->reason ?? '—' }}</p>
+                            </div>
+                        @endforeach
                     </div>
                 @endif
             </x-card>

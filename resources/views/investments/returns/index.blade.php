@@ -43,7 +43,8 @@
             @if ($investments->isEmpty())
                 <x-empty-state icon="chart" title="No holdings" description="Add investments to calculate returns." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -70,6 +71,37 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($investments as $investment)
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono font-medium text-ink break-words">{{ $investment->code }}</span>
+                                <span class="ml-auto font-semibold {{ $investment->gainLoss() >= 0 ? 'text-success' : 'text-danger' }}">{{ number_format($investment->returnPct(), 2) }}%</span>
+                            </div>
+                            <p class="mt-1 text-sm text-ink-soft break-words">{{ $investment->name }}</p>
+                            <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Cost</dt>
+                                    <dd class="text-ink-soft">{{ money($investment->total_cost, $investment->currency) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Market value</dt>
+                                    <dd class="text-ink-soft">{{ money($investment->marketValue(), $investment->currency) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Gain / Loss</dt>
+                                    <dd class="font-medium {{ $investment->gainLoss() >= 0 ? 'text-success' : 'text-danger' }}">{{ $investment->gainLoss() >= 0 ? '+' : '−' }}{{ money(abs($investment->gainLoss()), $investment->currency) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Dividends</dt>
+                                    <dd class="text-ink-soft">{{ money($investment->totalDividends(), $investment->currency) }}</dd>
+                                </div>
+                            </dl>
+                        </div>
+                    @endforeach
                 </div>
             @endif
         </x-card>

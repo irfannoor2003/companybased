@@ -34,7 +34,8 @@
             @if ($reconciliations->isEmpty())
                 <x-empty-state icon="report" title="No reconciliations" description="Record counted cash against a closed shift to reconcile the till." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -63,6 +64,41 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($reconciliations as $recon)
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono font-medium text-ink">{{ $recon->shift?->shift_number ?: '—' }}</span>
+                                <span class="text-xs text-ink-soft">{{ $recon->reconciled_at?->format('Y-m-d H:i') }}</span>
+                            </div>
+                            <p class="mt-1 text-sm text-ink-soft break-words">{{ $recon->reconciler?->name ?: '—' }}</p>
+                            <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Opening</dt>
+                                    <dd class="text-ink-soft">{{ money($recon->opening_cash) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Sales</dt>
+                                    <dd class="text-ink-soft">{{ money($recon->sales_total) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Expected</dt>
+                                    <dd class="text-ink-soft">{{ money($recon->expected_cash) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Counted</dt>
+                                    <dd class="text-ink-soft">{{ money($recon->counted_cash) }}</dd>
+                                </div>
+                                <div class="col-span-2">
+                                    <dt class="text-xs text-ink-faint">Variance</dt>
+                                    <dd class="font-medium {{ (float) $recon->variance >= 0 ? 'text-success' : 'text-danger' }}">{{ money($recon->variance) }}</dd>
+                                </div>
+                            </dl>
+                        </div>
+                    @endforeach
                 </div>
             @endif
 

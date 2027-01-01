@@ -48,7 +48,8 @@
         @if ($priceLists->isEmpty())
             <x-empty-state icon="money" title="No price lists found" description="Create a price list to give specific customers their own pricing." />
         @else
-            <div class="table-wrap !border-0 !rounded-none">
+            {{-- Desktop: full table layout. Hidden on mobile. --}}
+            <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                 <table class="table-base">
                     <thead>
                         <tr>
@@ -119,6 +120,69 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Mobile: table hidden; separate div cards instead. --}}
+            <div class="sm:hidden divide-y divide-line">
+                @foreach ($priceLists as $priceList)
+                    <div class="p-4">
+                        <div class="flex items-center gap-3">
+                            <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-ink">
+                                <x-icon name="money" class="size-4" />
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <p class="flex flex-wrap items-center gap-2 font-medium text-ink break-words">
+                                    {{ $priceList->name }}
+                                    @if ($priceList->is_default)
+                                        <x-badge color="primary">Default</x-badge>
+                                    @endif
+                                </p>
+                                @if ($priceList->currency)
+                                    <p class="text-xs text-ink-faint">{{ $priceList->currency }}</p>
+                                @endif
+                            </div>
+                            @if ($priceList->is_active)
+                                <x-badge color="success" dot>Active</x-badge>
+                            @else
+                                <x-badge color="danger" dot>Inactive</x-badge>
+                            @endif
+                        </div>
+                        <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                            <div>
+                                <dt class="text-xs text-ink-faint">Type</dt>
+                                <dd><x-badge color="neutral">{{ ucfirst($priceList->type) }}</x-badge></dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Markup</dt>
+                                <dd class="text-ink-soft">{{ $priceList->markup_percent > 0 ? $priceList->markup_percent.'%' : '—' }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Items</dt>
+                                <dd class="text-ink-soft">{{ $priceList->items_count }}</dd>
+                            </div>
+                        </dl>
+                        @if (auth()->user()->can('catalog.price_lists.edit'))
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                <a href="{{ route('catalog.price_lists.show', $priceList) }}" class="btn-ghost btn-icon btn-sm" title="View">
+                                    <x-icon name="eye" class="size-4" />
+                                </a>
+                                <a href="{{ route('catalog.price_lists.edit', $priceList) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                    <x-icon name="edit" class="size-4" />
+                                </a>
+                                @if (auth()->user()->can('catalog.price_lists.delete'))
+                                    <form method="POST" action="{{ route('catalog.price_lists.destroy', $priceList) }}"
+                                        onsubmit="return confirm('Delete price list {{ $priceList->name }}?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        @endif
+                    </div>
+                @endforeach
             </div>
         @endif
 

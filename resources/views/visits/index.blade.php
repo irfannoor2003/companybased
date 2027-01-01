@@ -63,7 +63,8 @@
             @if ($visits->isEmpty())
                 <x-empty-state icon="visits" title="No visits" description="Schedule a customer visit to get started." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -122,6 +123,61 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($visits as $visit)
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <a href="{{ route('visits.show', $visit) }}" class="font-mono font-medium text-ink break-words hover:text-primary-ink">{{ $visit->visit_number }}</a>
+                                <span class="ml-auto"><x-visits.status-badge :status="$visit->status" /></span>
+                            </div>
+                            @if ($visit->purpose)
+                                <p class="text-xs text-ink-faint break-words">{{ $visit->purpose }}</p>
+                            @endif
+                            <dl class="mt-2 grid grid-cols-2 gap-2 text-sm">
+                                <div class="col-span-2">
+                                    <dt class="text-xs text-ink-faint">Customer</dt>
+                                    <dd class="text-ink-soft break-words">{{ $visit->customer?->company_name ?: '—' }}</dd>
+                                </div>
+                                @if (! $isSalesman)
+                                    <div>
+                                        <dt class="text-xs text-ink-faint">Sales rep</dt>
+                                        <dd class="text-ink-soft break-words">{{ $visit->salesRep?->fullName() ?: '—' }}</dd>
+                                    </div>
+                                @endif
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Scheduled</dt>
+                                    <dd class="text-ink-soft">{{ $visit->scheduled_at?->format('Y-m-d') ?: '—' }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Pit stops</dt>
+                                    <dd class="text-ink-soft">{{ $visit->pit_stops_count }}</dd>
+                                </div>
+                            </dl>
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                <a href="{{ route('visits.show', $visit) }}" class="btn-ghost btn-icon btn-sm" title="View">
+                                    <x-icon name="eye" class="size-4" />
+                                </a>
+                                @if (auth()->user()->can('visits.visits.edit'))
+                                    <a href="{{ route('visits.edit', $visit) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                        <x-icon name="edit" class="size-4" />
+                                    </a>
+                                @endif
+                                @if (auth()->user()->can('visits.visits.delete'))
+                                    <form method="POST" action="{{ route('visits.destroy', $visit) }}"
+                                        onsubmit="return confirm('Delete visit {{ $visit->visit_number }}?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             @endif
 

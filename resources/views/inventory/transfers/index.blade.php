@@ -45,7 +45,8 @@
         @if ($transfers->isEmpty())
             <x-empty-state icon="arrow-right" title="No transfers" description="Create a transfer to move stock between warehouses." />
         @else
-            <div class="table-wrap !border-0 !rounded-none">
+            {{-- Desktop: full table layout. Hidden on mobile. --}}
+            <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                 <table class="table-base">
                     <thead>
                         <tr>
@@ -92,6 +93,42 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Mobile: table hidden; separate div cards instead. --}}
+            <div class="sm:hidden divide-y divide-line">
+                @foreach ($transfers as $transfer)
+                    <div class="p-4">
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono text-xs font-medium text-primary-ink">{{ $transfer->number }}</span>
+                            <span class="text-xs text-ink-soft">{{ $transfer->transfer_date?->format('Y-m-d') }}</span>
+                            <span class="ml-auto"><x-inventory.status-badge :status="$transfer->status" /></span>
+                        </div>
+                        <p class="mt-2 flex flex-wrap items-center gap-1 text-sm text-ink-soft break-words">
+                            {{ $transfer->fromWarehouse?->name }}
+                            <x-icon name="arrow-right" class="size-3.5 text-ink-faint" />
+                            {{ $transfer->toWarehouse?->name }}
+                        </p>
+                        <p class="mt-1 text-xs text-ink-faint">Items: {{ $transfer->items_count ?? $transfer->items()->count() }}</p>
+                        @if (auth()->user()->can('inventory.transfers.edit'))
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                <a href="{{ route('inventory.transfers.edit', $transfer) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                    <x-icon name="edit" class="size-4" />
+                                </a>
+                                @if (auth()->user()->can('inventory.transfers.delete'))
+                                    <form method="POST" action="{{ route('inventory.transfers.destroy', $transfer) }}"
+                                        onsubmit="return confirm('Delete transfer {{ $transfer->number }}?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        @endif
+                    </div>
+                @endforeach
             </div>
         @endif
 

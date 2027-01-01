@@ -45,7 +45,8 @@
             <x-empty-state icon="settings" title="No work centres"
                            description="Add the machines and benches work happens at, then route products through them to plan capacity." />
         @else
-            <div class="table-wrap !border-0 !rounded-none">
+            {{-- Desktop: full table layout. Hidden on mobile. --}}
+            <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                 <table class="table-base">
                     <thead>
                         <tr>
@@ -90,6 +91,47 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Mobile: table hidden; separate div cards instead. --}}
+            <div class="sm:hidden divide-y divide-line">
+                @foreach ($centres as $centre)
+                    <div class="p-4">
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono text-xs text-ink-soft">{{ $centre->code }}</span>
+                            @if ($centre->is_active)
+                                <x-badge tone="success" label="Active" class="ml-auto" />
+                            @else
+                                <x-badge tone="default" label="Retired" class="ml-auto" />
+                            @endif
+                        </div>
+                        <p class="mt-1 font-medium text-ink break-words">{{ $centre->name }}</p>
+                        <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                            <div>
+                                <dt class="text-xs text-ink-faint">Type</dt>
+                                <dd class="text-ink-soft">{{ ucfirst($centre->type) }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Hourly rate</dt>
+                                <dd class="text-ink">{{ number_format((float) $centre->hourly_rate, 2) }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Minutes / day</dt>
+                                <dd class="text-ink">{{ $centre->capacity_minutes_per_day === null ? '—' : (int) $centre->capacity_minutes_per_day }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Location</dt>
+                                <dd class="text-ink-soft break-words">{{ $centre->location ?: '—' }}</dd>
+                            </div>
+                        </dl>
+                        @if (auth()->user()->can('inventory.work_centres.edit'))
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                <x-button :href="route('inventory.work_centres.edit', $centre)"
+                                          variant="ghost" size="sm" icon="edit">Edit</x-button>
+                            </div>
+                        @endif
+                    </div>
+                @endforeach
             </div>
 
             <div class="px-5 py-3">{{ $centres->links() }}</div>

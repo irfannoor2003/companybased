@@ -56,7 +56,8 @@
         @if ($products->isEmpty())
             <x-empty-state icon="package" title="No products found" description="Create a product to start building your catalogue." />
         @else
-            <div class="table-wrap !border-0 !rounded-none">
+            {{-- Desktop: full table layout. Hidden on mobile. --}}
+            <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                 <table class="table-base">
                     <thead>
                         <tr>
@@ -119,6 +120,65 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Mobile: table hidden; separate div cards instead. --}}
+            <div class="sm:hidden divide-y divide-line">
+                @foreach ($products as $product)
+                    <div class="p-4">
+                        <div class="flex items-center gap-3">
+                            <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-ink">
+                                <x-icon name="package" class="size-4" />
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <p class="font-medium text-ink break-words">{{ $product->name }}</p>
+                                <p class="text-xs text-ink-faint break-words">
+                                    {{ $product->sku ?: 'No SKU' }}@if ($product->barcode) · {{ $product->barcode }}@endif
+                                </p>
+                            </div>
+                            @if ($product->is_active)
+                                <x-badge color="success" dot>Active</x-badge>
+                            @else
+                                <x-badge color="danger" dot>Inactive</x-badge>
+                            @endif
+                        </div>
+                        <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                            <div>
+                                <dt class="text-xs text-ink-faint">Brand</dt>
+                                <dd class="text-ink-soft break-words">{{ $product->brand?->name ?? '—' }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Category</dt>
+                                <dd class="text-ink-soft break-words">{{ $product->category?->path() ?? '—' }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Cost</dt>
+                                <dd class="text-ink-soft">{{ money($product->cost_price) }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Retail</dt>
+                                <dd class="font-medium text-ink">{{ money($product->retail_price) }}</dd>
+                            </div>
+                        </dl>
+                        @if (auth()->user()->can('catalog.products.edit'))
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                <a href="{{ route('catalog.products.edit', $product) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                    <x-icon name="edit" class="size-4" />
+                                </a>
+                                @if (auth()->user()->can('catalog.products.delete'))
+                                    <form method="POST" action="{{ route('catalog.products.destroy', $product) }}"
+                                        onsubmit="return confirm('Delete product {{ $product->name }}?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        @endif
+                    </div>
+                @endforeach
             </div>
         @endif
 

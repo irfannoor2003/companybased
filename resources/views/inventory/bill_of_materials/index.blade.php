@@ -37,7 +37,8 @@
         @if ($billOfMaterials->isEmpty())
             <x-empty-state icon="document" title="No bills of materials" description="Create a BOM to define production recipes." />
         @else
-            <div class="table-wrap !border-0 !rounded-none">
+            {{-- Desktop: full table layout. Hidden on mobile. --}}
+            <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                 <table class="table-base">
                     <thead>
                         <tr>
@@ -80,6 +81,49 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Mobile: table hidden; separate div cards instead. --}}
+            <div class="sm:hidden divide-y divide-line">
+                @foreach ($billOfMaterials as $bom)
+                    <div class="p-4">
+                        <div class="flex items-center gap-2">
+                            <p class="font-medium text-ink break-words">{{ $bom->name }}</p>
+                            <span class="ml-auto"><x-inventory.status-badge :status="$bom->status" /></span>
+                        </div>
+                        <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                            <div>
+                                <dt class="text-xs text-ink-faint">Finished item</dt>
+                                <dd class="text-ink-soft break-words">{{ $bom->item?->product?->name }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Version</dt>
+                                <dd class="text-ink-soft">{{ $bom->version }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Components</dt>
+                                <dd class="text-ink-soft">{{ $bom->items_count ?? $bom->items()->count() }}</dd>
+                            </div>
+                        </dl>
+                        @if (auth()->user()->can('inventory.bill_of_materials.edit'))
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                <a href="{{ route('inventory.bill_of_materials.edit', $bom) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                    <x-icon name="edit" class="size-4" />
+                                </a>
+                                @if (auth()->user()->can('inventory.bill_of_materials.delete'))
+                                    <form method="POST" action="{{ route('inventory.bill_of_materials.destroy', $bom) }}"
+                                        onsubmit="return confirm('Delete bill of materials {{ $bom->name }}?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        @endif
+                    </div>
+                @endforeach
             </div>
         @endif
 

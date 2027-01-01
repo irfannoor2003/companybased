@@ -1200,6 +1200,10 @@ Route::middleware('auth')->group(function () {
             ->middleware('permission:employees.payroll_runs.view')->name('payroll.show');
         Route::get('/payroll/{run}/payslips/{payslip}', [PayrollRunController::class, 'payslipPdf'])
             ->middleware('permission:employees.payroll_runs.view')->name('payroll.payslip');
+        Route::get('/payroll/{run}/payslips/{payslip}/edit', [PayrollRunController::class, 'editPayslip'])
+            ->middleware('permission:employees.payroll_runs.approve')->name('payroll.payslip.edit');
+        Route::patch('/payroll/{run}/payslips/{payslip}', [PayrollRunController::class, 'updatePayslip'])
+            ->middleware('permission:employees.payroll_runs.approve')->name('payroll.payslip.update');
         Route::post('/payroll/{run}/generate', [PayrollRunController::class, 'generate'])
             ->middleware('permission:employees.payroll_runs.approve')->name('payroll.generate');
         Route::post('/payroll/{run}/approve', [PayrollRunController::class, 'approve'])
@@ -1316,6 +1320,8 @@ Route::middleware('auth')->group(function () {
             ->middleware('permission:fixed_assets.assets.edit')->name('assets.update');
         Route::delete('/assets/{asset}', [AssetController::class, 'destroy'])
             ->middleware('permission:fixed_assets.assets.delete')->name('assets.destroy');
+        Route::post('/assets/payments/{payment}/pay', [AssetController::class, 'payInstallment'])
+            ->middleware('permission:fixed_assets.assets.edit')->name('assets.payments.pay');
 
         Route::get('/depreciation', [DepreciationController::class, 'index'])
             ->middleware('permission:fixed_assets.depreciation.view')->name('depreciation.index');

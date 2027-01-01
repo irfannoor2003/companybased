@@ -24,7 +24,8 @@
             @if ($bill->items->isEmpty())
                 <x-empty-state icon="document" title="No line items" description="This bill has no itemized lines." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -52,6 +53,22 @@
                             </tr>
                         </tfoot>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($bill->items as $item)
+                        <div class="p-4">
+                            <p class="font-medium text-ink break-words">{{ $item->account?->name }}</p>
+                            <p class="font-mono text-xs text-ink-faint">{{ $item->account?->code }}</p>
+                            <p class="mt-1 text-xs text-ink-soft break-words">{{ $item->description ?: '—' }}</p>
+                            <p class="mt-1 text-sm font-medium text-ink">{{ money($item->amount, $bill->currency) }}</p>
+                        </div>
+                    @endforeach
+                    <div class="flex items-center justify-between bg-surface-muted/50 px-4 py-3">
+                        <span class="font-semibold text-ink">Total</span>
+                        <span class="font-semibold text-ink">{{ money($bill->amount, $bill->currency) }}</span>
+                    </div>
                 </div>
             @endif
         </x-card>

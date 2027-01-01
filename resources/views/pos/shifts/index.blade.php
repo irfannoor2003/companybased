@@ -73,7 +73,8 @@
             @if ($shifts->isEmpty())
                 <x-empty-state icon="clock" title="No shifts" description="Open a shift to start selling." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -106,6 +107,42 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($shifts as $shift)
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono font-medium text-ink">{{ $shift->shift_number }}</span>
+                                <span class="text-xs text-ink-soft">{{ $shift->opened_at?->format('Y-m-d H:i') }}</span>
+                                <span class="ml-auto"><x-badge :color="$shift->isOpen() ? 'success' : 'neutral'">{{ ucfirst($shift->status) }}</x-badge></span>
+                            </div>
+                            <p class="mt-1 text-sm text-ink-soft break-words">{{ $shift->opener?->name ?: '—' }}</p>
+                            <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Opening cash</dt>
+                                    <dd class="text-ink-soft">{{ money($shift->opening_cash) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Sales</dt>
+                                    <dd class="text-ink-soft">{{ money($shift->salesTotal()) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Expected</dt>
+                                    <dd class="text-ink-soft">{{ $shift->expected_cash !== null ? money($shift->expected_cash) : '—' }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Counted</dt>
+                                    <dd class="text-ink-soft">{{ $shift->counted_cash !== null ? money($shift->counted_cash) : '—' }}</dd>
+                                </div>
+                                <div class="col-span-2">
+                                    <dt class="text-xs text-ink-faint">Variance</dt>
+                                    <dd class="font-medium {{ ($shift->variance ?? 0) >= 0 ? 'text-success' : 'text-danger' }}">{{ $shift->variance !== null ? money($shift->variance) : '—' }}</dd>
+                                </div>
+                            </dl>
+                        </div>
+                    @endforeach
                 </div>
             @endif
 

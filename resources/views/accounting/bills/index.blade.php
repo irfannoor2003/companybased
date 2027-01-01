@@ -52,7 +52,8 @@
             @if ($bills->isEmpty())
                 <x-empty-state icon="invoice" title="No bills" description="Record a vendor bill to track accounts payable." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -110,6 +111,59 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($bills as $bill)
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <a href="{{ route('accounting.bills.show', $bill) }}" class="font-mono text-xs font-medium text-primary-ink break-words hover:underline">{{ $bill->number }}</a>
+                                <span class="ml-auto"><x-accounting.status-badge :status="$bill->status" /></span>
+                            </div>
+                            <p class="mt-1 text-sm text-ink break-words">{{ $bill->vendor_name }}</p>
+                            <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Date</dt>
+                                    <dd class="text-ink-soft">{{ $bill->bill_date->format('Y-m-d') }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Due date</dt>
+                                    <dd class="text-ink-soft">{{ $bill->due_date?->format('Y-m-d') ?: '—' }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Amount</dt>
+                                    <dd class="text-ink">{{ money($bill->amount, $bill->currency) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Balance</dt>
+                                    <dd class="font-medium {{ $bill->balance() > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400' }}">{{ money($bill->balance(), $bill->currency) }}</dd>
+                                </div>
+                            </dl>
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                <a href="{{ route('accounting.bills.show', $bill) }}" class="btn-ghost btn-icon btn-sm" title="View">
+                                    <x-icon name="eye" class="size-4" />
+                                </a>
+                                @can('accounting.bills.edit')
+                                    <a href="{{ route('accounting.bills.edit', $bill) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                        <x-icon name="edit" class="size-4" />
+                                    </a>
+                                @endcan
+                                @can('accounting.bills.delete')
+                                    @if ($bill->paid_amount <= 0)
+                                        <form method="POST" action="{{ route('accounting.bills.destroy', $bill) }}"
+                                            onsubmit="return confirm('Delete bill {{ $bill->number }}?');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                                <x-icon name="trash" class="size-4" />
+                                            </button>
+                                        </form>
+                                    @endif
+                                @endcan
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             @endif
 

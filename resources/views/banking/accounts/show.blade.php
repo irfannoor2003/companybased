@@ -1,6 +1,6 @@
 <x-app-layout :pageTitle="$account->name">
     <x-slot name="header">
-        <x-page-header title="{{ $account->name }}" description="{{ $account->bank_name ?: 'Bank account' }} · {{ $account->account_number ?? ucfirst($account->account_type) }}" icon="banking">
+        <x-page-header :title="$account->name" :description="($account->bank_name ?: 'Bank account').' · '.($account->account_number ?? ucfirst($account->account_type))" icon="banking">
             <x-slot name="actions">
                 @if (auth()->user()->can('banking.transactions.create'))
                     <x-button href="{{ route('banking.transactions.create', ['account' => $account->id]) }}" variant="secondary" icon="plus">New transaction</x-button>
@@ -30,7 +30,8 @@
             @if ($account->transactions->isEmpty())
                 <x-empty-state icon="money" title="No transactions" description="Record a transaction or transfer to see activity here." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -63,6 +64,30 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($account->transactions as $transaction)
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono text-xs font-medium text-primary-ink">{{ $transaction->number }}</span>
+                                <span class="text-xs text-ink-soft">{{ $transaction->transaction_date?->format('Y-m-d') }}</span>
+                                <span class="ml-auto font-medium {{ $transaction->isDebit() ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400' }}">
+                                    {{ $transaction->isDebit() ? '−' : '+' }}{{ money($transaction->amount, $account->currency) }}
+                                </span>
+                            </div>
+                            <p class="mt-1 text-xs text-ink-soft">{{ ucfirst(str_replace('_', ' ', $transaction->type)) }}</p>
+                            <p class="mt-0.5 text-sm text-ink break-words">{{ $transaction->description ?? $transaction->counterparty ?? '—' }}</p>
+                            @if (auth()->user()->can('banking.transactions.edit'))
+                                <div class="mt-3 flex flex-wrap items-center gap-1">
+                                    <a href="{{ route('banking.transactions.edit', $transaction) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                        <x-icon name="edit" class="size-4" />
+                                    </a>
+                                </div>
+                            @endif
+                        </div>
+                    @endforeach
                 </div>
             @endif
         </x-card>

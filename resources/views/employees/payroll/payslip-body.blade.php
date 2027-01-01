@@ -56,33 +56,52 @@
 <table class="ps-figures">
     <tr><td class="label">Basic salary</td><td class="value">{{ number_format((float) $payslip->basic_salary, 2) }}</td></tr>
     <tr><td class="label">Allowances</td><td class="value">{{ number_format((float) $payslip->allowances, 2) }}</td></tr>
+    <tr><td class="label">Per day / per hour ({{ $payslip->working_days }} days &times; {{ rtrim(rtrim(number_format((float) $payslip->hours_per_day, 2), '0'), '.') }} h)</td><td class="value">{{ number_format((float) $payslip->per_day_rate, 2) }} / {{ number_format((float) $payslip->per_hour_rate, 2) }}</td></tr>
+    @if ((float) $payslip->overtime_amount > 0)
+        <tr><td class="label">Overtime ({{ rtrim(rtrim(number_format((float) $payslip->overtime_hours, 2), '0'), '.') }} h)</td><td class="value">{{ number_format((float) $payslip->overtime_amount, 2) }}</td></tr>
+    @endif
+    @if ((float) $payslip->bonus_amount > 0)
+        <tr><td class="label">Bonus</td><td class="value">{{ number_format((float) $payslip->bonus_amount, 2) }}</td></tr>
+    @endif
     <tr class="total"><td class="label">Gross pay</td><td class="value">{{ number_format((float) $payslip->gross_pay, 2) }}</td></tr>
 </table>
 
 <h2 class="ps-heading">Attendance</h2>
 <table class="ps-attendance">
     <thead>
-        <tr><th>Present</th><th>Late</th><th>Half day</th><th>Short leave</th><th>Absent</th></tr>
+        <tr><th>Present</th><th>Late</th><th>Half day</th><th>Short leave</th><th>Absent</th><th>Leave</th></tr>
     </thead>
     <tr>
         <td>{{ (int) $payslip->days_present }}</td>
         <td>{{ (int) $payslip->days_late }}</td>
         <td>{{ (int) $payslip->days_half_day }}</td>
         <td>{{ (int) $payslip->days_short_leave }}</td>
-        <td>{{ (int) $payslip->days_absent }}</td>
+        <td>{{ rtrim(rtrim(number_format((float) $payslip->days_absent, 2), '0'), '.') }}</td>
+        <td>{{ rtrim(rtrim(number_format((float) $payslip->leave_days, 2), '0'), '.') }}</td>
     </tr>
 </table>
 
 <h2 class="ps-heading">Deductions</h2>
 <table class="ps-figures">
     <tr><td class="label">Attendance</td><td class="value deduction">-{{ number_format((float) $payslip->attendance_deductions, 2) }}</td></tr>
+    @if ((float) $payslip->undertime_deduction > 0)
+        <tr><td class="label">Undertime ({{ rtrim(rtrim(number_format((float) $payslip->undertime_hours, 2), '0'), '.') }} h)</td><td class="value deduction">-{{ number_format((float) $payslip->undertime_deduction, 2) }}</td></tr>
+    @endif
     <tr><td class="label">Statutory withholding (tax and social security)</td><td class="value deduction">-{{ number_format((float) $payslip->statutory_deductions, 2) }}</td></tr>
     <tr class="total"><td class="label">Total deductions</td><td class="value">-{{ number_format((float) $payslip->total_deductions, 2) }}</td></tr>
 </table>
 
+<h2 class="ps-heading">Salary advance</h2>
+<table class="ps-figures">
+    <tr><td class="label">Outstanding</td><td class="value">{{ number_format((float) $payslip->advance_amount, 2) }}</td></tr>
+    <tr><td class="label">Deducted this payslip</td><td class="value deduction">-{{ number_format((float) $payslip->advance_deduction, 2) }}</td></tr>
+    <tr><td class="label">Remaining</td><td class="value">{{ number_format((float) $payslip->advance_remaining, 2) }}</td></tr>
+</table>
+
 <h2 class="ps-heading">Net pay</h2>
 <table class="ps-figures">
-    <tr class="total"><td class="label">Amount paid to employee</td><td class="value">{{ number_format((float) $payslip->net_pay, 2) }}</td></tr>
+    <tr><td class="label">Net pay</td><td class="value">{{ number_format((float) $payslip->net_pay, 2) }}</td></tr>
+    <tr class="total"><td class="label">Amount paid to employee</td><td class="value">{{ number_format((float) $payslip->payment_amount, 2) }}</td></tr>
 </table>
 
 @if (filled($payslip->notes))

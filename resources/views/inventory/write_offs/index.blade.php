@@ -45,7 +45,8 @@
         @if ($writeOffs->isEmpty())
             <x-empty-state icon="trash" title="No write-offs" description="Record write-offs to remove damaged or expired stock." />
         @else
-            <div class="table-wrap !border-0 !rounded-none">
+            {{-- Desktop: full table layout. Hidden on mobile. --}}
+            <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                 <table class="table-base">
                     <thead>
                         <tr>
@@ -95,6 +96,44 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Mobile: table hidden; separate div cards instead. --}}
+            <div class="sm:hidden divide-y divide-line">
+                @foreach ($writeOffs as $writeOff)
+                    <div class="p-4">
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono text-xs font-medium text-primary-ink">{{ $writeOff->number }}</span>
+                            <span class="text-xs text-ink-soft">{{ $writeOff->write_off_date?->format('Y-m-d') }}</span>
+                            <span class="ml-auto"><x-inventory.status-badge :status="$writeOff->status" /></span>
+                        </div>
+                        <p class="mt-2 text-sm text-ink-soft break-words">{{ $writeOff->warehouse?->name }}</p>
+                        <p class="mt-1 text-xs text-ink-soft break-words">Reason: {{ $writeOff->reason ?? '—' }}</p>
+                        <p class="mt-1 text-xs text-ink-faint">Items: {{ $writeOff->items_count ?? $writeOff->items()->count() }}</p>
+                        <div class="mt-3 flex flex-wrap items-center gap-1">
+                            @if (auth()->user()->can('inventory.write_offs.view'))
+                                <a href="{{ route('inventory.write_offs.show', $writeOff) }}" class="btn-ghost btn-icon btn-sm" title="View">
+                                    <x-icon name="eye" class="size-4" />
+                                </a>
+                            @endif
+                            @if (auth()->user()->can('inventory.write_offs.edit'))
+                                <a href="{{ route('inventory.write_offs.edit', $writeOff) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                    <x-icon name="edit" class="size-4" />
+                                </a>
+                                @if (auth()->user()->can('inventory.write_offs.delete'))
+                                    <form method="POST" action="{{ route('inventory.write_offs.destroy', $writeOff) }}"
+                                        onsubmit="return confirm('Delete write-off {{ $writeOff->number }}?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                @endif
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
             </div>
         @endif
 

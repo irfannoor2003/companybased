@@ -60,7 +60,8 @@
             @if ($claims->isEmpty())
                 <x-empty-state icon="money" title="No expense claims" description="Record employee claims to track reimbursements." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -114,6 +115,54 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($claims as $claim)
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <a href="{{ route('accounting.expense_claims.show', $claim) }}" class="font-mono text-xs font-medium text-primary-ink break-words hover:underline">{{ $claim->number }}</a>
+                                <span class="text-xs text-ink-soft">{{ $claim->expense_date->format('Y-m-d') }}</span>
+                                <span class="ml-auto"><x-accounting.status-badge :status="$claim->status" /></span>
+                            </div>
+                            <p class="mt-1 text-sm text-ink break-words">{{ $claim->employee_name }}</p>
+                            <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Category</dt>
+                                    <dd class="text-ink-soft break-words">{{ $claim->expenseCategory?->name ?? ucfirst($claim->expense_type) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Merchant</dt>
+                                    <dd class="text-ink-soft break-words">{{ $claim->merchant ?: '—' }}</dd>
+                                </div>
+                                <div class="col-span-2">
+                                    <dt class="text-xs text-ink-faint">Amount</dt>
+                                    <dd class="font-medium text-ink">{{ money($claim->amount, $claim->currency) }}</dd>
+                                </div>
+                            </dl>
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                <a href="{{ route('accounting.expense_claims.show', $claim) }}" class="btn-ghost btn-icon btn-sm" title="View">
+                                    <x-icon name="eye" class="size-4" />
+                                </a>
+                                @can('accounting.expense_claims.edit')
+                                    <a href="{{ route('accounting.expense_claims.edit', $claim) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                        <x-icon name="edit" class="size-4" />
+                                    </a>
+                                @endcan
+                                @can('accounting.expense_claims.delete')
+                                    <form method="POST" action="{{ route('accounting.expense_claims.destroy', $claim) }}"
+                                        onsubmit="return confirm('Delete expense claim {{ $claim->number }}?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                @endcan
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             @endif
 

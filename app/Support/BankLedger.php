@@ -6,6 +6,7 @@ use App\Models\BankAccount;
 use App\Models\BankTransaction;
 use App\Models\BankTransfer;
 use App\Models\ExchangeRate;
+use App\Models\FixedAssetPayment;
 use App\Models\SalesPayment;
 use App\Models\SupplierPayment;
 use Illuminate\Database\Eloquent\Model;
@@ -121,6 +122,44 @@ class BankLedger
             'reference_type' => $claim->getMorphClass(),
             'reference_id' => $claim->id,
         ]);
+    }
+
+    /**
+     * Post a paid fixed-asset payment as a withdrawal from the account it was
+     * paid from. Idempotent: any earlier leg for this payment is removed first,
+     * so retrying a payment cannot charge the account twice.
+     */
+    public static function postAssetPayment(FixedAssetPayment $payment): void
+    {
+        if (! $payment->bank_account_id || ! $payment->paid_at) {
+            return;
+        }
+
+        $account = BankAccount::query()->find($payment->bank_account_id);
+
+        if (! $account) {
+            return;
+        }
+
+        static::reversePayment($payment);
+
+        $asset = $payment->asset;
+
+        $transaction = BankTransaction::create([
+            'bank_account_id' => $account->id,
+            'number' => next_document_number('bank_transaction', 'BT', BankTransaction::class),
+            'transaction_date' => $payment->paid_at->toDateString(),
+            'type' => 'withdrawal',
+            'amount' => (string) $payment->amount,
+            'counterparty' => $asset?->supplier ?: 'Asset supplier',
+            'description' => 'Fixed asset '.($asset?->asset_code ?? '').($asset?->name ? ' ('.$asset->name.')' : ''),
+            'reference' => $asset?->asset_code,
+            'is_reconciled' => false,
+            'reference_type' => $payment->getMorphClass(),
+            'reference_id' => $payment->id,
+        ]);
+
+        $payment->forceFill(['bank_transaction_id' => $transaction->id])->save();
     }
 
     /**

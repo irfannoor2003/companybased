@@ -41,7 +41,8 @@
         @if ($creditNotes->isEmpty())
             <x-empty-state icon="credit" title="No credit notes found" description="Issue a credit note against an invoice to refund a customer." />
         @else
-            <div class="table-wrap !border-0 !rounded-none">
+            {{-- Desktop: full table layout. Hidden on mobile. --}}
+            <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                 <table class="table-base">
                     <thead>
                         <tr>
@@ -91,6 +92,53 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Mobile: table hidden; separate div cards instead. --}}
+            <div class="sm:hidden divide-y divide-line">
+                @foreach ($creditNotes as $note)
+                    <div class="p-4">
+                        <div class="flex items-center gap-2">
+                            <a href="{{ route('sales.credit_notes.edit', $note) }}" class="font-medium text-ink break-words hover:text-primary-ink">{{ $note->number }}</a>
+                            <span class="ml-auto font-medium text-ink">{{ money($note->total, $note->currency) }}</span>
+                        </div>
+                        <p class="mt-1 text-sm text-ink-soft break-words">{{ $note->customer?->company_name }}</p>
+                        <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                            <div>
+                                <dt class="text-xs text-ink-faint">Invoice</dt>
+                                <dd class="text-ink-soft">{{ $note->invoice?->number ?: '—' }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Issued</dt>
+                                <dd class="text-ink-soft">{{ $note->issue_date?->format('Y-m-d') }}</dd>
+                            </div>
+                            <div class="col-span-2">
+                                <dt class="text-xs text-ink-faint">Reason</dt>
+                                <dd class="text-ink-soft break-words">{{ $note->reason ?: '—' }}</dd>
+                            </div>
+                        </dl>
+                        <div class="mt-3 flex flex-wrap items-center gap-1">
+                            @if (auth()->user()->can('sales.credit_notes.view'))
+                                <a href="{{ route('sales.credit_notes.show', $note) }}" class="btn-ghost btn-icon btn-sm" title="View">
+                                    <x-icon name="eye" class="size-4" />
+                                </a>
+                            @endif
+                            <a href="{{ route('sales.credit_notes.edit', $note) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                <x-icon name="edit" class="size-4" />
+                            </a>
+                            @if (auth()->user()->can('sales.credit_notes.delete'))
+                                <form method="POST" action="{{ route('sales.credit_notes.destroy', $note) }}"
+                                    onsubmit="return confirm('Delete credit note {{ $note->number }}?');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                        <x-icon name="trash" class="size-4" />
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
             </div>
         @endif
 

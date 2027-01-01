@@ -45,7 +45,8 @@
         @if ($reconciliations->isEmpty())
             <x-empty-state icon="check-circle" title="No reconciliations" description="Start a reconciliation to match your statement to the books." />
         @else
-            <div class="table-wrap !border-0 !rounded-none">
+            {{-- Desktop: full table layout. Hidden on mobile. --}}
+            <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                 <table class="table-base">
                     <thead>
                         <tr>
@@ -96,6 +97,53 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Mobile: table hidden; separate div cards instead. --}}
+            <div class="sm:hidden divide-y divide-line">
+                @foreach ($reconciliations as $reconciliation)
+                    <div class="p-4">
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono text-xs font-medium text-primary-ink">{{ $reconciliation->number }}</span>
+                            <span class="text-xs text-ink-soft">{{ $reconciliation->statement_date?->format('Y-m-d') }}</span>
+                            <span class="ml-auto"><x-banking.status-badge :status="$reconciliation->status" /></span>
+                        </div>
+                        <p class="mt-2 text-sm text-ink break-words">{{ $reconciliation->account?->name }}</p>
+                        <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                            <div>
+                                <dt class="text-xs text-ink-faint">Book balance</dt>
+                                <dd class="text-ink">{{ money($reconciliation->bookBalance(), $reconciliation->account?->currency) }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Statement</dt>
+                                <dd class="text-ink">{{ money($reconciliation->statement_ending_balance, $reconciliation->account?->currency) }}</dd>
+                            </div>
+                            <div class="col-span-2">
+                                <dt class="text-xs text-ink-faint">Difference</dt>
+                                <dd class="font-medium {{ $reconciliation->difference() != 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400' }}">
+                                    {{ money($reconciliation->difference(), $reconciliation->account?->currency) }}
+                                </dd>
+                            </div>
+                        </dl>
+                        <div class="mt-3 flex flex-wrap items-center gap-1">
+                            @if (auth()->user()->can('banking.reconciliations.edit'))
+                                <a href="{{ route('banking.reconciliations.edit', $reconciliation) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                    <x-icon name="edit" class="size-4" />
+                                </a>
+                            @endif
+                            @if (auth()->user()->can('banking.reconciliations.delete') && ! $reconciliation->isCompleted())
+                                <form method="POST" action="{{ route('banking.reconciliations.destroy', $reconciliation) }}"
+                                    onsubmit="return confirm('Delete reconciliation {{ $reconciliation->number }}?');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                        <x-icon name="trash" class="size-4" />
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
             </div>
         @endif
 

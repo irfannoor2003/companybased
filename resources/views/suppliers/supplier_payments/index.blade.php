@@ -49,7 +49,8 @@
         @if ($payments->isEmpty())
             <x-empty-state icon="money" title="No supplier payments found" description="Record a payment made to a supplier." />
         @else
-            <div class="table-wrap !border-0 !rounded-none">
+            {{-- Desktop: full table layout. Hidden on mobile. --}}
+            <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                 <table class="table-base">
                     <thead>
                         <tr>
@@ -100,6 +101,54 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Mobile: table hidden; separate div cards instead. --}}
+            <div class="sm:hidden divide-y divide-line">
+                @foreach ($payments as $payment)
+                    <div class="p-4">
+                        <div class="flex items-center gap-2">
+                            <a href="{{ route('suppliers.supplier_payments.edit', $payment) }}" class="font-medium text-ink break-words hover:text-primary-ink">{{ $payment->number }}</a>
+                            <span class="ml-auto font-medium text-ink">{{ money($payment->amount, $payment->currency) }}</span>
+                        </div>
+                        <p class="mt-1 text-sm text-ink-soft break-words">{{ $payment->supplier?->company_name }}</p>
+                        <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                            <div>
+                                <dt class="text-xs text-ink-faint">Invoice</dt>
+                                <dd class="text-ink-soft">{{ $payment->invoice?->number ?: '—' }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Date</dt>
+                                <dd class="text-ink-soft">{{ $payment->payment_date?->format('Y-m-d') }}</dd>
+                            </div>
+                            <div class="col-span-2">
+                                <dt class="text-xs text-ink-faint">Method</dt>
+                                <dd class="text-ink-soft">{{ ucwords(str_replace('_', ' ', $payment->method)) }}</dd>
+                            </div>
+                        </dl>
+                        <div class="mt-3 flex flex-wrap items-center gap-1">
+                            <a href="{{ route('suppliers.supplier_payments.show', $payment) }}" class="btn-ghost btn-icon btn-sm" title="Preview">
+                                <x-icon name="eye" class="size-4" />
+                            </a>
+                            <a href="{{ route('suppliers.supplier_payments.pdf', $payment) }}" class="btn-ghost btn-icon btn-sm" title="Download PDF">
+                                <x-icon name="download" class="size-4" />
+                            </a>
+                            <a href="{{ route('suppliers.supplier_payments.edit', $payment) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                <x-icon name="edit" class="size-4" />
+                            </a>
+                            @if (auth()->user()->can('suppliers.supplier_payments.delete'))
+                                <form method="POST" action="{{ route('suppliers.supplier_payments.destroy', $payment) }}"
+                                    onsubmit="return confirm('Delete payment {{ $payment->number }}?');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                        <x-icon name="trash" class="size-4" />
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
             </div>
         @endif
 

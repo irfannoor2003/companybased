@@ -1,6 +1,6 @@
 <x-app-layout :pageTitle="'Statement — '.$customer->company_name">
     <x-slot name="header">
-        <x-page-header title="{{ $customer->company_name }}" description="Account statement" icon="report">
+        <x-page-header :title="$customer->company_name" description="Account statement" icon="report">
             <x-slot name="actions">
                 @if (auth()->user()->can('sales.statements.export'))
                     <x-button href="{{ route('sales.customers.statement.pdf', $customer) }}" variant="secondary" icon="printer">PDF</x-button>
@@ -39,7 +39,8 @@
         @if ($ledger->isEmpty())
             <x-empty-state icon="report" title="No activity" description="No invoices, payments or credit notes on record." />
         @else
-            <div class="table-wrap !border-0 !rounded-none">
+            {{-- Desktop: full table layout. Hidden on mobile. --}}
+            <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                 <table class="table-base">
                     <thead>
                         <tr>
@@ -72,6 +73,36 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Mobile: table hidden; separate div cards instead. --}}
+            <div class="sm:hidden divide-y divide-line">
+                @foreach ($ledger as $entry)
+                    <div class="p-4">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs text-ink-soft">{{ $entry['date']?->format('Y-m-d') }}</span>
+                            <x-badge color="{{ $entry['type'] === 'Invoice' ? 'info' : 'success' }}" dot>{{ $entry['type'] }}</x-badge>
+                            <span class="ml-auto font-medium text-ink">{{ money($entry['balance'], $customer->currency) }}</span>
+                        </div>
+                        <p class="mt-1 text-sm break-words">
+                            @if (! empty($entry['url']))
+                                <a href="{{ $entry['url'] }}" class="font-medium text-primary-ink hover:underline">{{ $entry['reference'] }}</a>
+                            @else
+                                <span class="text-ink-soft">{{ $entry['reference'] }}</span>
+                            @endif
+                        </p>
+                        <dl class="mt-1 grid grid-cols-2 gap-2 text-sm">
+                            <div>
+                                <dt class="text-xs text-ink-faint">Debit</dt>
+                                <dd class="text-ink">{{ $entry['debit'] !== null ? money($entry['debit'], $customer->currency) : '—' }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Credit</dt>
+                                <dd class="text-emerald-600 dark:text-emerald-400">{{ $entry['credit'] !== null ? money($entry['credit'], $customer->currency) : '—' }}</dd>
+                            </div>
+                        </dl>
+                    </div>
+                @endforeach
             </div>
         @endif
     </x-card>

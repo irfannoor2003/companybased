@@ -42,7 +42,8 @@
             @if ($structures->isEmpty())
                 <x-empty-state icon="money" title="No salary structures" description="Create a salary structure to start paying employees." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -87,6 +88,50 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($structures as $structure)
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <p class="min-w-0 flex-1 font-medium text-ink break-words">{{ $structure->employee?->fullName() ?: '—' }}</p>
+                                <x-badge :color="$structure->is_active ? 'success' : 'neutral'">{{ $structure->is_active ? 'Active' : 'Inactive' }}</x-badge>
+                            </div>
+                            <p class="mt-1 text-xs text-ink-soft">Effective {{ $structure->effective_from->format('Y-m-d') }}</p>
+                            <dl class="mt-3 grid grid-cols-3 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Basic</dt>
+                                    <dd class="text-ink">{{ money($structure->basic_salary) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Allowances</dt>
+                                    <dd class="text-ink-soft">{{ money($structure->allowances()) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Gross</dt>
+                                    <dd class="font-medium text-ink">{{ money($structure->gross()) }}</dd>
+                                </div>
+                            </dl>
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                @if (auth()->user()->can('employees.salary_structures.edit'))
+                                    <a href="{{ route('employees.salary_structures.edit', $structure) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                        <x-icon name="tag" class="size-4" />
+                                    </a>
+                                @endif
+                                @if (auth()->user()->can('employees.salary_structures.delete'))
+                                    <form method="POST" action="{{ route('employees.salary_structures.destroy', $structure) }}"
+                                        onsubmit="return confirm('Delete this salary structure?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             @endif
 

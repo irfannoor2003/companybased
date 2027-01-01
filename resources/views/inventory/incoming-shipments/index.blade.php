@@ -49,7 +49,8 @@
         @if ($shipments->isEmpty())
             <x-empty-state icon="truck" title="No incoming shipments" description="Create a shipment to track stock expected from suppliers." />
         @else
-            <div class="table-wrap !border-0 !rounded-none">
+            {{-- Desktop: full table layout. Hidden on mobile. --}}
+            <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                 <table class="table-base">
                     <thead>
                         <tr>
@@ -99,6 +100,55 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Mobile: table hidden; separate div cards instead. --}}
+            <div class="sm:hidden divide-y divide-line">
+                @foreach ($shipments as $shipment)
+                    <div class="p-4">
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono text-xs font-medium text-primary-ink">{{ $shipment->number }}</span>
+                            <span class="ml-auto"><x-inventory.status-badge :status="$shipment->status" /></span>
+                        </div>
+                        <p class="mt-1 text-sm text-ink-soft break-words">{{ $shipment->supplier?->company_name ?? '—' }}</p>
+                        <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                            <div>
+                                <dt class="text-xs text-ink-faint">Warehouse</dt>
+                                <dd class="text-ink-soft break-words">{{ $shipment->warehouse?->name ?? '—' }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Expected</dt>
+                                <dd class="text-ink-soft">{{ $shipment->expected_arrival_at?->format('Y-m-d') ?: '—' }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Lines</dt>
+                                <dd class="text-ink-soft">{{ $shipment->items_count ?? $shipment->items()->count() }}</dd>
+                            </div>
+                        </dl>
+                        @if (auth()->user()->can('inventory.incoming_shipments.edit'))
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                <a href="{{ route('inventory.incoming_shipments.show', $shipment) }}" class="btn-ghost btn-icon btn-sm" title="View">
+                                    <x-icon name="eye" class="size-4" />
+                                </a>
+                                @if (! $shipment->isLocked())
+                                    <a href="{{ route('inventory.incoming_shipments.edit', $shipment) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                        <x-icon name="edit" class="size-4" />
+                                    </a>
+                                @endif
+                                @if (auth()->user()->can('inventory.incoming_shipments.delete') && ! $shipment->isLocked())
+                                    <form method="POST" action="{{ route('inventory.incoming_shipments.destroy', $shipment) }}"
+                                        onsubmit="return confirm('Delete shipment {{ $shipment->number }}?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        @endif
+                    </div>
+                @endforeach
             </div>
         @endif
 

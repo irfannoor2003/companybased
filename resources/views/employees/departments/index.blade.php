@@ -39,7 +39,8 @@
             @if ($departments->isEmpty())
                 <x-empty-state icon="building" title="No departments" description="Create a department to start organising employees." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -93,6 +94,52 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($departments as $department)
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <a href="{{ route('employees.departments.show', $department) }}" class="font-medium text-ink break-words hover:text-primary-ink">{{ $department->name }}</a>
+                                <span class="ml-auto"><x-badge :color="$department->is_active ? 'success' : 'neutral'">{{ $department->is_active ? 'Active' : 'Inactive' }}</x-badge></span>
+                            </div>
+                            <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Code</dt>
+                                    <dd class="font-mono text-ink-soft">{{ $department->code ?: '—' }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-ink-faint">Employees</dt>
+                                    <dd class="text-ink-soft">{{ $department->employees_count }}</dd>
+                                </div>
+                                <div class="col-span-2">
+                                    <dt class="text-xs text-ink-faint">Head of department</dt>
+                                    <dd class="text-ink-soft break-words">{{ $department->headOfDepartment?->fullName() ?: '—' }}</dd>
+                                </div>
+                            </dl>
+                            <div class="mt-3 flex flex-wrap items-center gap-1">
+                                <a href="{{ route('employees.departments.show', $department) }}" class="btn-ghost btn-icon btn-sm" title="View">
+                                    <x-icon name="eye" class="size-4" />
+                                </a>
+                                @if (auth()->user()->can('employees.departments.edit'))
+                                    <a href="{{ route('employees.departments.edit', $department) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                        <x-icon name="tag" class="size-4" />
+                                    </a>
+                                @endif
+                                @if (auth()->user()->can('employees.departments.delete') && $department->employees_count == 0)
+                                    <form method="POST" action="{{ route('employees.departments.destroy', $department) }}"
+                                        onsubmit="return confirm('Delete department {{ $department->name }}?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                            <x-icon name="trash" class="size-4" />
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             @endif
 

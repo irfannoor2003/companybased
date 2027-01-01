@@ -7,7 +7,7 @@
 
     <div class="mt-6 space-y-4">
         <div class="flex items-center justify-between gap-3">
-            <form method="GET" class="flex items-center gap-2">
+            <form method="GET" class="flex items-end gap-2">
                 <x-input name="search" label="Search" placeholder="Category name…" value="{{ request('search') }}" />
                 <x-button type="submit" variant="secondary" icon="search">Search</x-button>
             </form>

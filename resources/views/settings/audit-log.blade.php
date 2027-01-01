@@ -46,7 +46,8 @@
             @if ($logs->isEmpty())
                 <x-empty-state icon="audit" title="No audit entries found" description="Activity will appear here as records are created, updated or deleted." />
             @else
-                <div class="table-wrap !border-0 !rounded-none">
+                {{-- Desktop: full table layout. Hidden on mobile. --}}
+                <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                     <table class="table-base">
                         <thead>
                             <tr>
@@ -84,6 +85,28 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                {{-- Mobile: table hidden; separate div cards instead. --}}
+                <div class="sm:hidden divide-y divide-line">
+                    @foreach ($logs as $log)
+                        @php
+                            $colors = ['created' => 'success', 'updated' => 'info', 'deleted' => 'danger', 'restored' => 'warning'];
+                        @endphp
+                        <div class="p-4">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs text-ink-soft">{{ $log->created_at?->format('M d, Y H:i') }}</span>
+                                <x-badge :color="$colors[$log->event] ?? 'neutral'" class="ml-auto">{{ ucfirst($log->event) }}</x-badge>
+                            </div>
+                            <p class="mt-1 text-sm font-medium text-ink break-words">{{ $log->user?->displayName() ?? 'System' }}</p>
+                            <div class="mt-1 flex flex-wrap items-center gap-2">
+                                <x-badge color="neutral">{{ $log->module }}</x-badge>
+                                <span class="text-xs text-ink-soft break-words">{{ class_basename((string) $log->auditable_type) }}{{ $log->auditable_id ? ' #'.$log->auditable_id : '' }}</span>
+                            </div>
+                            <p class="mt-1 text-xs text-ink-soft break-words">{{ $log->description }}</p>
+                            <p class="mt-1 text-[10px] text-ink-faint">IP {{ $log->ip_address }}</p>
+                        </div>
+                    @endforeach
                 </div>
             @endif
 

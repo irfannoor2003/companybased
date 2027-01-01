@@ -43,6 +43,21 @@ class FixedAsset extends Model
         return $this->hasOne(FixedAssetDisposal::class, 'fixed_asset_id');
     }
 
+    public function payments(): HasMany
+    {
+        return $this->hasMany(FixedAssetPayment::class)->orderBy('due_date')->orderBy('id');
+    }
+
+    public function paidAmount(): float
+    {
+        return round((float) $this->payments()->whereNotNull('paid_at')->sum('amount'), 2);
+    }
+
+    public function outstandingAmount(): float
+    {
+        return round((float) $this->payments()->whereNull('paid_at')->sum('amount'), 2);
+    }
+
     public static function statusOptions(): array
     {
         return ['in_use', 'stored', 'disposed'];

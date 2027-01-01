@@ -94,6 +94,11 @@ final class CustomerCredit
      */
     public static function applyTo(SalesInvoice $invoice, ?float $cap = null): float
     {
+        // A vendor invoice has no customer balance to draw from.
+        if (! $invoice->customer_id) {
+            return 0.0;
+        }
+
         // A draft is not a demand for money yet, and a cancelled one never will
         // be, so credit is left where it is until the document is actually sent.
         if (! in_array($invoice->status, self::COUNTED_STATUSES, true)) {

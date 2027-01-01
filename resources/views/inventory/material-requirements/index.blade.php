@@ -66,7 +66,8 @@
                         </div>
                     </div>
 
-                    <div class="table-wrap !border-0 !rounded-none">
+                    {{-- Desktop: full table layout. Hidden on mobile. --}}
+                    <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                         <table class="table-base">
                             <thead>
                                 <tr>
@@ -99,6 +100,45 @@
                                 @endforeach
                             </tbody>
                         </table>
+                    </div>
+
+                    {{-- Mobile: table hidden; separate div cards instead. --}}
+                    <div class="sm:hidden divide-y divide-line">
+                        @foreach ($entry['components'] as $line)
+                            <div class="p-4 {{ $line['is_short'] ? 'bg-rose-50/40' : '' }}">
+                                <p class="font-medium text-ink break-words">{{ $line['product']?->name }}</p>
+                                <dl class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
+                                    <div>
+                                        <dt class="text-xs text-ink-faint">Required</dt>
+                                        <dd class="text-ink-soft">{{ rtrim(rtrim(number_format($line['gross'], 3), '0'), '.') }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs text-ink-faint">On hand</dt>
+                                        <dd class="text-ink-soft">{{ rtrim(rtrim(number_format($line['on_hand'], 3), '0'), '.') }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs text-ink-faint">On order</dt>
+                                        <dd class="text-ink-soft">{{ rtrim(rtrim(number_format($line['on_order'], 3), '0'), '.') }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs text-ink-faint">Committed</dt>
+                                        <dd class="text-ink-soft">{{ rtrim(rtrim(number_format($line['committed'], 3), '0'), '.') }}</dd>
+                                    </div>
+                                    <div class="col-span-2">
+                                        <dt class="text-xs text-ink-faint">Net</dt>
+                                        <dd>
+                                            @if ($line['is_short'])
+                                                <span class="font-semibold text-rose-600 dark:text-rose-400">{{ rtrim(rtrim(number_format($line['net'], 3), '0'), '.') }}</span>
+                                            @elseif ($line['below_reorder'])
+                                                <span class="text-xs text-amber-600 dark:text-amber-400">Covered, below reorder level</span>
+                                            @else
+                                                <span class="text-emerald-600 dark:text-emerald-400">Covered</span>
+                                            @endif
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </div>
+                        @endforeach
                     </div>
                 </div>
             @endforeach

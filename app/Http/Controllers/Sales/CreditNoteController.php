@@ -64,7 +64,7 @@ class CreditNoteController extends Controller
     {
         $data = $this->validateData($request);
         $this->validateDiscountLimits($request->input('items', []), $data['currency'] ?? null);
-        $this->validateTaxRates($request->input('items', []), 'sales', $data['issue_date'] ?? null);
+        $this->validateTaxRates($request->input('items', []), 'sales', $data['issue_date'] ?? null, $request->boolean('no_tax'));
 
         $note = SalesCreditNote::create([
             'number' => next_document_number('credit_note', 'CN'),
@@ -131,7 +131,7 @@ class CreditNoteController extends Controller
     {
         $data = $this->validateData($request, $creditNote->id);
         $this->validateDiscountLimits($request->input('items', []), $data['currency'] ?? null);
-        $this->validateTaxRates($request->input('items', []), 'sales', $data['issue_date'] ?? null);
+        $this->validateTaxRates($request->input('items', []), 'sales', $data['issue_date'] ?? null, $request->boolean('no_tax'));
 
         $previousInvoiceId = $creditNote->invoice_id;
 

@@ -68,7 +68,7 @@ class RecurringInvoiceController extends Controller
             'notes' => $data['notes'] ?? null,
         ]);
 
-        $this->validateTaxRates($request->input('items', []), 'sales', $data['issue_date'] ?? null);
+        $this->validateTaxRates($request->input('items', []), 'sales', $data['issue_date'] ?? null, $request->boolean('no_tax'));
 
         $totals = DocumentItems::sync($recurring, $request->input('items', []));
         $recurring->update(['subtotal' => $totals['subtotal'], 'tax_amount' => $totals['tax'], 'total' => $totals['total']]);
@@ -120,7 +120,7 @@ class RecurringInvoiceController extends Controller
             'notes' => $data['notes'] ?? null,
         ]);
 
-        $this->validateTaxRates($request->input('items', []), 'sales', $data['issue_date'] ?? null);
+        $this->validateTaxRates($request->input('items', []), 'sales', $data['issue_date'] ?? null, $request->boolean('no_tax'));
 
         $totals = DocumentItems::sync($recurringInvoice, $request->input('items', []));
         $recurringInvoice->update(['subtotal' => $totals['subtotal'], 'tax_amount' => $totals['tax'], 'total' => $totals['total']]);

@@ -49,7 +49,8 @@
         @if ($invoices->isEmpty())
             <x-empty-state icon="invoice" title="No purchase invoices found" description="Receive a supplier invoice to record a payable." />
         @else
-            <div class="table-wrap !border-0 !rounded-none">
+            {{-- Desktop: full table layout. Hidden on mobile. --}}
+            <div class="hidden sm:block table-wrap !border-0 !rounded-none">
                 <table class="table-base">
                     <thead>
                         <tr>
@@ -107,6 +108,63 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Mobile: table hidden; separate div cards instead. --}}
+            <div class="sm:hidden divide-y divide-line">
+                @foreach ($invoices as $invoice)
+                    <div class="p-4">
+                        <div class="flex items-center gap-2">
+                            <a href="{{ route('suppliers.purchase_invoices.edit', $invoice) }}" class="font-medium text-ink break-words hover:text-primary-ink">{{ $invoice->number }}</a>
+                            <span class="ml-auto"><x-suppliers.status-badge :status="$invoice->status" /></span>
+                        </div>
+                        <p class="mt-1 text-sm text-ink-soft break-words">{{ $invoice->supplier?->company_name }}</p>
+                        <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                            <div>
+                                <dt class="text-xs text-ink-faint">Issued</dt>
+                                <dd class="text-ink-soft">{{ $invoice->issue_date?->format('Y-m-d') }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Due</dt>
+                                <dd class="text-ink-soft">{{ $invoice->due_date?->format('Y-m-d') ?: '—' }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Total</dt>
+                                <dd class="font-medium text-ink">{{ money($invoice->total, $invoice->currency) }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-ink-faint">Balance</dt>
+                                <dd>
+                                    @if ($invoice->balance() > 0)
+                                        <span class="font-medium text-rose-600 dark:text-rose-400">{{ money($invoice->balance(), $invoice->currency) }}</span>
+                                    @else
+                                        <span class="font-medium text-emerald-600 dark:text-emerald-400">{{ money($invoice->balance(), $invoice->currency) }}</span>
+                                    @endif
+                                </dd>
+                            </div>
+                        </dl>
+                        <div class="mt-3 flex flex-wrap items-center gap-1">
+                            @if (auth()->user()->can('suppliers.purchase_invoices.view'))
+                                <a href="{{ route('suppliers.purchase_invoices.show', $invoice) }}" class="btn-ghost btn-icon btn-sm" title="View">
+                                    <x-icon name="eye" class="size-4" />
+                                </a>
+                            @endif
+                            <a href="{{ route('suppliers.purchase_invoices.edit', $invoice) }}" class="btn-ghost btn-icon btn-sm" title="Edit">
+                                <x-icon name="edit" class="size-4" />
+                            </a>
+                            @if (auth()->user()->can('suppliers.purchase_invoices.delete'))
+                                <form method="POST" action="{{ route('suppliers.purchase_invoices.destroy', $invoice) }}"
+                                    onsubmit="return confirm('Delete purchase invoice {{ $invoice->number }}?');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn-ghost btn-icon btn-sm text-rose-500 dark:text-rose-400" title="Delete">
+                                        <x-icon name="trash" class="size-4" />
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
             </div>
         @endif
 

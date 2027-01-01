@@ -16,12 +16,31 @@
                 @csrf
 
                 <div class="grid grid-cols-1 gap-5 sm:grid-cols-2" x-data="currencyFromEntity()" x-init="initCurrencySelect()">
-                    <x-select name="customer_id" label="Customer" required @change="$event.target.value && syncCurrency($event.target)">
-                        <option value="">— Select customer —</option>
-                        @foreach ($customers as $customer)
-                            <option value="{{ $customer->id }}" data-currency="{{ $customer->currency ?? '' }}" @selected(old('customer_id', $fromOrder?->customer_id) == $customer->id)>{{ $customer->company_name }}</option>
-                        @endforeach
-                    </x-select>
+                    {{-- Bill to a customer or a vendor: the type picks which list
+                         is live, and only the live select is enabled, so exactly
+                         one party is ever submitted. --}}
+                    <div class="grid grid-cols-1 gap-5 sm:col-span-2 sm:grid-cols-2" x-data="{ partyType: '{{ old('party_type', 'customer') }}' }">
+                        <x-select name="party_type" label="Bill to" x-model="partyType">
+                            <option value="customer">Customer</option>
+                            <option value="vendor">Vendor</option>
+                        </x-select>
+                        <div x-show="partyType === 'customer'">
+                            <x-select name="customer_id" label="Customer" @change="$event.target.value && syncCurrency($event.target)" x-bind:disabled="partyType !== 'customer'">
+                                <option value="">— Select customer —</option>
+                                @foreach ($customers as $customer)
+                                    <option value="{{ $customer->id }}" data-currency="{{ $customer->currency ?? '' }}" @selected(old('customer_id', $fromOrder?->customer_id) == $customer->id)>{{ $customer->company_name }}</option>
+                                @endforeach
+                            </x-select>
+                        </div>
+                        <div x-show="partyType === 'vendor'" x-cloak>
+                            <x-select name="supplier_id" label="Vendor" @change="$event.target.value && syncCurrency($event.target)" x-bind:disabled="partyType !== 'vendor'">
+                                <option value="">— Select vendor —</option>
+                                @foreach ($suppliers as $supplier)
+                                    <option value="{{ $supplier->id }}" data-currency="{{ $supplier->currency ?? '' }}" @selected(old('supplier_id') == $supplier->id)>{{ $supplier->company_name }}</option>
+                                @endforeach
+                            </x-select>
+                        </div>
+                    </div>
                     @if ($fromOrder)
                         <input type="hidden" name="order_id" value="{{ $fromOrder->id }}">
                         <div class="flex items-end">
